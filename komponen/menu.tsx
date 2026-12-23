@@ -2,6 +2,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import type { Menu as Butir } from "@/lib/menu";
+import { Ikon } from "./ikon";
 
 /** Garis tipis di menu selama halaman berikutnya dimuat. */
 function Menunggu() {
@@ -16,7 +17,7 @@ export function Menu({ butir }: { butir: Butir[] }) {
     <nav className="menu" aria-label="Menu utama">
       <ul>
         {butir.map((b) => (
-          <li key={b.ke}><Link href={b.ke} aria-current={b === cocok ? "page" : undefined}>{b.nama}<Menunggu /></Link></li>
+          <li key={b.ke}><Link href={b.ke} aria-current={b === cocok ? "page" : undefined}><span className="wadah-ikon"><Ikon nama={b.ikon} /></span><span>{b.nama}</span><Menunggu /></Link></li>
         ))}
       </ul>
     </nav>

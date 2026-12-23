@@ -12,7 +12,7 @@ import { segarkanArsip, segarkanKajian } from "./ciri";
 import { kabariSemua, kasiUntuk } from "./penerima";
 import { perusahaanDari } from "./perusahaan";
 import { periksaTayang } from "./ringkasan";
-import { posTarif, rapiNomor, type IsianPermohonan, type IsianStatus } from "./skema";
+import { posTarif, rapiNomor, type IsianDisposisi, type IsianPermohonan, type IsianStatus } from "./skema";
 
 export type Opsi = { kabari?: boolean };
 
@@ -99,7 +99,7 @@ export async function daftarkan(k: Koneksi, d: IsianPermohonan, pelaku: Pelaku, 
   });
   await catatAudit(k, pelaku, "Mendaftarkan permohonan", "permohonan", b.id, null, { id_nadine: b.id_nadine, jenis: b.jenis, tanggal_diterima: d.tanggal_diterima, perusahaan: d.perusahaan, nomor_identitas: d.nomor_identitas });
   if (opsi.kabari && d.email) await kirimKodeVerifikasi(k, b, d.email, kode);
-  if (opsi.kabari) await kabariSemua(k, await kasiUntuk(k, d.seksi), { judul: "Berkas baru", isi: `Permohonan ${b.id_nadine} terdaftar dan belum dibagikan. Buka HARMONI untuk melihatnya.`, permohonan_id: b.id }, pelaku.id);
+  if (opsi.kabari && !d.disposisi?.pelaksana_id) await kabariSemua(k, await kasiUntuk(k, d.seksi), { judul: "Berkas baru", isi: `Permohonan ${b.id_nadine} terdaftar dan belum dibagikan. Buka HARMONI untuk melihatnya.`, permohonan_id: b.id }, pelaku.id);
   return { id: b.id, id_nadine: b.id_nadine, kode, terkirim: Boolean(opsi.kabari && d.email), asalBelumAda: d.jenis === "peninjauan" && !b.asal_id };
 }
 
@@ -263,6 +263,23 @@ export async function pindahStatus(k: Koneksi, id: string, d: IsianStatus, pelak
   return { status: d.ke, nama: STATUS[d.ke].nama };
 }
 
+/** Mencatat disposisi yang sudah terjadi di Nadine, sampai ke pelaksananya bila disebut. Kasi dan pelaksana tidak perlu mencatatnya lagi. */
+export async function catatDisposisi(k: Koneksi, id: string, d: IsianDisposisi, p: PenggunaSesi) {
+  const b = await kunciBerkas(k, id);
+  if (!milikTu(b.status)) throw new Galat(`Disposisi tidak bisa dicatat lagi, statusnya sudah "${STATUS[b.status].nama}".`, 409);
+  const isian = (dari: Status, ke: Status, tanggal: string): IsianStatus => ({ dari, ke, tanggal, catatan: null, nomor: null, nomor_ceisa: null, pos_tetap: null, alasan: null });
+  if (b.status === "terdaftar") await pindahStatus(k, id, isian("terdaftar", "dalam_disposisi", d.tanggal_disposisi), p, p);
+  if (!d.pelaksana_id) return { status: "dalam_disposisi" as Status };
+  const baru = await k.pengguna.findUnique({ where: { id: d.pelaksana_id } });
+  if (!baru?.aktif || baru.peran !== "pelaksana") throw new Galat("Pelaksana tidak ditemukan atau sudah tidak aktif.", 422);
+  if (!d.tanggal_pelaksana) throw new Galat("Tanggal sampai di pelaksana belum diisi.", 422);
+  await k.permohonan.update({ where: { id }, data: { pelaksana_id: baru.id, seksi: baru.seksi } });
+  await catatAudit(k, p, "Membagikan berkas", "permohonan", id, { pelaksana_id: b.pelaksana_id }, { pelaksana_id: baru.id, nama: baru.nama, sumber: "Disposisi Nadine" });
+  // Haknya sudah diperiksa di atas. Yang dicatat adalah pembagian yang sudah dilakukan Kasi di Nadine.
+  await pindahStatus(k, id, isian("dalam_disposisi", "diterima_pelaksana", d.tanggal_pelaksana), p, null);
+  return { status: "diterima_pelaksana" as Status };
+}
+
 /** Membatalkan status terakhir. Barisnya tetap tersimpan dan tercatat siapa yang membatalkan. */
 export async function urungkan(k: Koneksi, id: string, dari: Status, p: PenggunaSesi) {
   const b = await kunciBerkas(k, id);
@@ -394,7 +411,7 @@ export const SERTA = {
 } satisfies Prisma.permohonanInclude;
 export type Berkas = Prisma.permohonanGetPayload<{ include: typeof SERTA }>;
 
-export type Hitungan = HasilJam & { acuan: AturanJam["acuan_jam"]; batasData: string | null; dataLewat: boolean; batasAmbil: string | null };
+export type Hitungan = HasilJam & { acuan: AturanJam["acuan_jam"]; batasData: string | null; dataLewat: boolean; batasAmbil: string | null; /** Jatah hari kerja untuk memutus permohonan. */ jatah: number };
 
 export function hitungan(b: Berkas, libur: HariLibur, pada = hariIni()): Hitungan {
   const aturan = b.aturan_jam as unknown as AturanJam;
@@ -407,7 +424,7 @@ export function hitungan(b: Berkas, libur: HariLibur, pada = hariIni()): Hitunga
   const terbuka = !selesai ? b.permintaan_data.find((d) => !d.tanggal_lengkap) : undefined;
   const batas = terbuka ? isi(terbuka.batas) : null;
   return {
-    ...jam, acuan: aturan.acuan_jam, batasData: batas, dataLewat: Boolean(batas && pada > batas),
+    ...jam, acuan: aturan.acuan_jam, jatah: aturan.batas_keputusan, batasData: batas, dataLewat: Boolean(batas && pada > batas),
     batasAmbil: selesai && b.ada_contoh && b.contoh_diminta ? batasAmbilContoh(selesai, aturan) : null,
   };
 }

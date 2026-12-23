@@ -15,16 +15,22 @@ export function periksaAsal(req: Request) {
 }
 
 export function jawabGalat(e: unknown) {
-  if (e instanceof Galat) return NextResponse.json({ galat: e.message, kolom: e.kolom }, { status: e.kode });
+  const { status, ...isi } = bacaGalat(e);
+  return NextResponse.json(isi, { status });
+}
+
+/** Pesan untuk pengguna dari galat apa pun. */
+export function bacaGalat(e: unknown): { galat: string; kolom?: string; status: number } {
+  if (e instanceof Galat) return { galat: e.message, kolom: e.kolom, status: e.kode };
   if (e instanceof z.ZodError) {
     const i = e.issues[0];
-    return NextResponse.json({ galat: i?.message ?? "Isian belum benar.", kolom: i?.path.join(".") }, { status: 422 });
+    return { galat: i?.message ?? "Isian belum benar.", kolom: i?.path.join("."), status: 422 };
   }
   // Isi permohonan tidak ikut dicatat. Hanya jenis galatnya.
   const g = e as { name?: string; code?: string; message?: string };
-  if (g.code === "P2002") return NextResponse.json({ galat: "Data yang sama sudah tercatat. Periksa kembali nomor atau alamatnya." }, { status: 409 });
+  if (g.code === "P2002") return { galat: "Data yang sama sudah tercatat. Periksa kembali nomor atau alamatnya.", status: 409 };
   console.error("Galat server:", g.name, g.code ?? "", process.env.NODE_ENV === "production" ? "" : e);
-  return NextResponse.json({ galat: "Data belum tersimpan karena gangguan di server. Coba lagi sebentar lagi." }, { status: 500 });
+  return { galat: "Data belum tersimpan karena gangguan di server. Coba lagi sebentar lagi.", status: 500 };
 }
 
 type Konteks = { params: Promise<object> };

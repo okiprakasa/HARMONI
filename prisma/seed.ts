@@ -29,10 +29,6 @@ const PEGAWAI: [string, string, Peran, string?][] = [
 const orang: Record<string, PenggunaSesi> = {};
 for (const [nama, akun, peran, seksi] of PEGAWAI) orang[akun] = await db.pengguna.create({ data: { nama, email: `${akun}@contoh.go.id`, peran, seksi } });
 
-await db.hari_libur.createMany({ data: [
-  { tanggal: keDate("2026-08-17"), keterangan: "Hari Kemerdekaan", jenis: "nasional" },
-  { tanggal: keDate("2026-08-25"), keterangan: "Maulid Nabi", jenis: "nasional" },
-] });
 await db.faq.createMany({ data: FAQ_AWAL.map(([topik, pertanyaan, jawaban, dasar, catatan]) => ({ topik, pertanyaan, jawaban, dasar, catatan, status: "tayang" as const, mutakhir: keDate("2026-12-23") })) });
 
 // Dua perusahaan berakun, untuk memastikan masing-masing hanya melihat permohonannya sendiri

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FormPengguna } from "@/komponen/form-admin";
+import { FormBanyakPengguna, FormPengguna } from "@/komponen/form-admin";
 import { Surel } from "@/komponen/surel";
 import { db } from "@/lib/db";
 import { daftarSeksi } from "@/lib/layanan/seksi";
@@ -12,7 +12,7 @@ export default async function Pengguna() {
   const peran = Object.entries(NAMA_PERAN).filter(([k]) => k !== "importir");
   return (
     <div className="tumpuk">
-      <div className="baris antara"><h1>Pengguna</h1><FormPengguna peran={peran} seksi={seksi} /></div>
+      <div className="baris antara"><h1>Pengguna</h1><div className="baris"><FormBanyakPengguna peran={peran} seksi={seksi} /><FormPengguna peran={peran} seksi={seksi} /></div></div>
       <section className="lembar">
         <table className="lipat">
           <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Seksi</th><th>Akun</th><th><span className="sr">Tindakan</span></th></tr></thead>

@@ -2,7 +2,7 @@ import { db, type Prisma } from "@/lib/db";
 import { samaHash } from "@/lib/kripto";
 import { jejakLuar } from "@/lib/jejak";
 import { ambilLibur, ambilPengaturan, type Kolom, type Pihak } from "@/lib/pengaturan";
-import { NAMA_TAHAP, STATUS, tampilPos } from "@/lib/status";
+import { NAMA_TAHAP, STATUS, tampilPos, type Tahap } from "@/lib/status";
 import { isi, isiAtauNull } from "@/lib/waktu";
 import type { PenggunaSesi } from "@/lib/sesi";
 import { hashVerifikasi, hitungan, SERTA, type Berkas } from "./permohonan";
@@ -10,7 +10,7 @@ import { hashVerifikasi, hitungan, SERTA, type Berkas } from "./permohonan";
 export type TampilLuar = {
   id_nadine: string;
   tahap: string;
-  jejak: { tanggal: string; judul: string; keterangan: string }[];
+  jejak: { tahap: Tahap; tanggal: string; judul: string; keterangan: string }[];
   perusahaan?: string;
   barang?: string;
   nomor_pksi?: string | null;
@@ -25,7 +25,7 @@ export function saringLuar(b: Berkas, kolom: Record<Kolom, boolean>, libur: Set<
   const jejak = jejakLuar(
     b.riwayat.map((r) => ({ status: r.status, tanggal: isi(r.tanggal_kejadian) })),
     b.permintaan_data.map((d) => ({ tanggal: isi(d.tanggal), batas: isi(d.batas) })),
-  ).map(({ tanggal, judul, keterangan }) => ({ tanggal, judul, keterangan }));
+  ).map(({ tahap, tanggal, judul, keterangan }) => ({ tahap, tanggal, judul, keterangan }));
   const h = kolom.hitungan ? hitungan(b, libur) : null;
   return {
     id_nadine: b.id_nadine,

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bagikan, UnggahDokumen } from "@/komponen/aksi-berkas";
+import { KartuMulai } from "@/komponen/bantuan";
+import { Cincin, LangkahMini } from "@/komponen/langkah-mini";
+import { Centang, PilihBanyak } from "@/komponen/pilih-banyak";
 import { PindahStatus } from "@/komponen/status";
 import { kalimatBatas, Tanda } from "@/komponen/tanda";
 import { db } from "@/lib/db";
@@ -10,7 +13,7 @@ import { ringkasanMenunggu } from "@/lib/layanan/ringkasan";
 import { pelaksanaSeksi } from "@/lib/layanan/seksi";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
-import { KEPUTUSAN, STATUS } from "@/lib/status";
+import { KEPUTUSAN } from "@/lib/status";
 import { hariIni } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Berkas" };
@@ -31,8 +34,10 @@ export default async function Berkas() {
   ]);
   const daftar = berkas.map((b) => ({ b, h: hitungan(b, libur), l: langkahUntuk(p, b) })).sort((x, y) => kemendesakan(x.b, x.h) - kemendesakan(y.b, y.h));
   const kelompok = kasi ? [["Belum dibagikan", daftar.filter(({ b }) => !b.pelaksana_id)] as const, ["Sedang dikerjakan", daftar.filter(({ b }) => b.pelaksana_id)] as const] : [["", daftar] as const];
+  const butir = daftar.map(({ b, l }) => ({ id: b.id, nama: b.nama_barang, perusahaan: b.importir.nama, id_nadine: b.id_nadine, status: b.status, langkah: l, bisaDibagi: kasi }));
   return (
     <div className="tumpuk">
+      <KartuMulai />
       <div className="rapat">
         <h1>{kasi ? "Berkas seksi" : "Berkas saya"}</h1>
         <p className="redup">{daftar.length ? `${daftar.length} berkas belum selesai. Yang paling mendesak ada di atas.` : "Tidak ada berkas yang perlu ditindaklanjuti."}</p>
@@ -42,24 +47,28 @@ export default async function Berkas() {
           {ringkasan > 0 && <li><Link href="/pustaka/ringkasan">{ringkasan} ringkasan menunggu persetujuan</Link></li>}
         </ul>}
       </div>
+      <PilihBanyak butir={butir} pelaksana={pelaksana} hariIni={hariIni()}>
       {kelompok.filter(([, d]) => d.length > 0).map(([judul, d]) => (
         <section key={judul} className="rapat">
           {judul && <h2>{judul} ({d.length})</h2>}
           <ul className="daftar">
             {d.map(({ b, h, l }) => (
               <li key={b.id} className="berkas">
-                <div>
+                <Centang id={b.id} nama={b.nama_barang} />
+                <Cincin h={h} />
+                <div className="isi-berkas">
                   <Link className="judul-berkas" href={`/permohonan/${b.id}`} prefetch={false}>{b.nama_barang}</Link>
                   <div className="redup kecil">{b.id_nadine}, {b.importir.nama}{kasi && b.pelaksana ? `, ${b.pelaksana.nama}` : ""}</div>
-                  <div className="kecil">{STATUS[b.status].nama}</div>
+                  <LangkahMini status={b.status} />
+                  <div className="batas-berkas"><Tanda h={h} /> <span className="redup kecil">{kalimatBatas(h)}</span></div>
                 </div>
-                <div><Tanda h={h} /><div className="redup kecil">{kalimatBatas(h)}</div></div>
                 {kasi && !b.pelaksana_id ? <Bagikan id={b.id} pelaksana={pelaksana} kini={null} untuk={b.nama_barang} /> : <PindahStatus id={b.id} status={b.status} langkah={l} hariIni={hariIni()} ringkas untuk={b.nama_barang} />}
               </li>
             ))}
           </ul>
         </section>
       ))}
+      </PilihBanyak>
       {tanpaPksi.length > 0 && (
         <section className="rapat">
           <h2>Sudah diputus, berkasnya belum terbuka untuk pemohon</h2>

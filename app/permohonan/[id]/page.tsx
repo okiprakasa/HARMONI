@@ -3,7 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Bagikan, BatalkanPendaftaran, BuatKode, CatatContoh, CatatHardcopy, PerbaikiNomor, PindahSeksi, TambahRujukan, UnggahDokumen } from "@/komponen/aksi-berkas";
 import { BuatLembar } from "@/komponen/aksi-pustaka";
+import { TempelDisposisi } from "@/komponen/disposisi";
 import { DaftarDokumen } from "@/komponen/daftar-dokumen";
+import { Alur3D } from "@/komponen/alur-3d";
+import { Cincin, LangkahMini } from "@/komponen/langkah-mini";
 import { GarisJejak } from "@/komponen/garis-jejak";
 import { RincianLuar } from "@/komponen/rincian-luar";
 import { DaftarKajian } from "@/komponen/kotak-pustaka";
@@ -13,13 +16,13 @@ import { db } from "@/lib/db";
 import { dekripsi } from "@/lib/kripto";
 import { dokumenTerlihat } from "@/lib/layanan/dokumen";
 import { bolehUrungkan, hitungan, langkahUntuk, pegangBerkas, SERTA } from "@/lib/layanan/permohonan";
-import { pelaksanaSeksi, seksiBerkasi } from "@/lib/layanan/seksi";
+import { pelaksanaAktif, pelaksanaSeksi, seksiBerkasi } from "@/lib/layanan/seksi";
 import { bolehMenulis, serupaPermohonan } from "@/lib/layanan/kajian";
 import { saringLuar } from "@/lib/layanan/tampil";
 import { namaTiket, PERAN_TIKET } from "@/lib/layanan/tiket";
 import { ambilLibur, ambilPengaturan, tahunLiburKosong } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
-import { JENIS_DOKUMEN, KEPUTUSAN, KLASBAR, STATUS, sudahSelesai, tampilPos } from "@/lib/status";
+import { JENIS_DOKUMEN, KEPUTUSAN, KLASBAR, milikTu, STATUS, sudahSelesai, tampilPos } from "@/lib/status";
 import { hariIni, isi, isiAtauNull, tglPanjang, waktuLokal } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Permohonan" };
@@ -44,7 +47,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
       <div className="tumpuk">
         <div className="rapat"><h1>{luar.barang ?? `Permohonan ${luar.id_nadine}`}</h1><p className="redup">ID Nadine {luar.id_nadine}. Tahap sekarang: {luar.tahap}.</p></div>
         <div className="dua">
-          <section className="lembar"><h2>Garis jejak</h2><GarisJejak titik={luar.jejak} /><RincianLuar d={luar} /></section>
+          <section className="lembar"><h2>Garis jejak</h2>{luar.jejak.length > 0 && <Alur3D tahap={luar.jejak.at(-1)!.tahap} pernah={luar.jejak.map((j) => j.tahap)} />}<GarisJejak titik={luar.jejak} /><RincianLuar d={luar} /></section>
           <div className="tumpuk">
             {daftarDokumen && <section className="lembar"><h2>Dokumen</h2>{daftarDokumen}</section>}
             <div><Link className="tombol" href={`/tiket/baru?nadine=${b.id_nadine}`}>Tanya analis tentang berkas ini</Link></div>
@@ -106,24 +109,36 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
       <div className="rapat">
         <h1>{b.nama_barang}</h1>
         <p className="redup">ID Nadine {b.id_nadine}, {b.importir.nama}{b.jenis === "peninjauan" ? ", peninjauan" : ""}</p>
-        {batal ? <p className="peringatan keras">Pendaftaran dibatalkan pada {waktuLokal(b.dibatalkan_pada!)}. Alasan: {b.alasan_batal}</p> : <p className="baris"><strong>{STATUS[b.status].nama}</strong><Tanda h={h} selesai={selesai} /></p>}
+        {batal && <p className="peringatan keras">Pendaftaran dibatalkan pada {waktuLokal(b.dibatalkan_pada!)}. Alasan: {b.alasan_batal}</p>}
       </div>
-      {!batal && (langkah.length > 0 || (pegang && p.peran === "kasi" && !selesai)) && (
-        <div className="baris">
-          <PindahStatus id={id} status={b.status} langkah={langkah} hariIni={hariIni()} utama />
-          {pegang && p.peran === "kasi" && !selesai && <Bagikan id={id} pelaksana={pelaksana} kini={b.pelaksana_id} />}
-          {pegang && b.seksi && seksiLain.length > 0 && !selesai && <PindahSeksi id={id} seksi={seksiLain} />}
-        </div>
+      {!batal && (
+        <section className="lembar posisi-kini" aria-label="Posisi sekarang">
+          <Alur3D tahap={STATUS[b.status].tahap} pernah={riwayat.filter((r) => !r.dibatalkan_pada).map((r) => STATUS[r.status].tahap)} />
+          <div className="tumpuk">
+            <div className="baris rapat-baris">{!selesai && <Cincin h={h} />}<div className="rapat"><LangkahMini status={b.status} /><Tanda h={h} selesai={selesai} /></div></div>
+            {(langkah.length > 0 || (pegang && p.peran === "kasi" && !selesai)) && (
+              <div className="rapat">
+                {langkah.length > 0 && <h2>Langkah berikutnya</h2>}
+                <div className="baris tindakan">
+                  <PindahStatus id={id} status={b.status} langkah={langkah} hariIni={hariIni()} utama />
+                  {tu && milikTu(b.status) && <TempelDisposisi id={id} pelaksana={await pelaksanaAktif()} />}
+                  {pegang && p.peran === "kasi" && !selesai && <Bagikan id={id} pelaksana={pelaksana} kini={b.pelaksana_id} />}
+                  {pegang && b.seksi && seksiLain.length > 0 && !selesai && <PindahSeksi id={id} seksi={seksiLain} />}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
       )}
       <nav className="baris tautan ke-bagian" aria-label="Bagian halaman"><a href="#data-pokok">Data pokok</a>{p.peran !== "tu" && !batal && <a href="#kajian-serupa">Kajian serupa{mirip.length ? ` (${mirip.length})` : ""}</a>}</nav>
       <section className="lembar">
         <h2>Hari kerja</h2>
         <div className="tiga">
-          <div><span>Menurut acuan yang berlaku</span><b>{h.hari} hari</b><span className="redup kecil">{kalimatBatas(h)}. {h.berhenti ? "" : `Dihitung setelah ${tglPanjang(h.mulai)}.`}</span></div>
-          <div><span>Sejak permohonan lengkap</span><b>{h.total} hari</b><span className="redup kecil">Dihitung setelah {tglPanjang(isi(b.tanggal_lengkap))}.</span></div>
-          <div><span>Di laboratorium</span><b>{h.lab} hari</b><span className="redup kecil">{b.uji_lab.length ? "Dari tanggal ND sampai tanggal SHPIB." : "Tidak diuji lab."}</span></div>
+          <div><span>Menurut acuan yang berlaku</span><b>{h.hari} hari</b><span className="redup kecil">Dari jatah {h.jatah} hari kerja. {kalimatBatas(h)}. {h.berhenti ? "" : `Dihitung setelah ${tglPanjang(h.mulai)}.`}</span></div>
+          <div><span>Sejak permohonan lengkap</span><b>{h.total} hari</b><span className="redup kecil">Dihitung setelah {tglPanjang(isi(b.tanggal_lengkap))}.{h.lab > 0 && ` Tanpa waktu di lab: ${h.total - h.lab} hari.`}</span></div>
+          <div><span>Di laboratorium</span><b>{h.lab} hari</b><span className="redup kecil">{b.uji_lab.length ? `Dari tanggal ND sampai tanggal SHPIB.${h.acuan === "setelah_hasil_lab" ? " Tidak mengurangi jatah." : ""}` : "Tidak diuji lab."}</span></div>
         </div>
-        <p className="redup kecil" style={{ marginTop: 14 }}>Acuan: {h.acuan === "setelah_hasil_lab" ? "setelah hasil lab" : "sesuai bunyi PMK 194/PMK.04/2016 Pasal 5 ayat (1)"}. Dasar: {aturan?.dasar_tertulis ?? "tidak tercatat."} Hanya untuk internal.</p>
+        <p className="redup kecil" style={{ marginTop: 14 }}>Sabtu, Minggu, hari libur nasional, dan cuti bersama tidak dihitung. Acuan: {h.acuan === "setelah_hasil_lab" ? "setelah hasil lab" : "sesuai bunyi PMK 194/PMK.04/2016 Pasal 5 ayat (1)"}. Dasar: {aturan?.dasar_tertulis ?? "tidak tercatat."} Hanya untuk internal.</p>
         {!selesai && !batal && liburKosong.includes(tahunBatas) && <p className="peringatan" style={{ marginTop: 14 }}>Hari libur tahun {tahunBatas} belum dinyatakan lengkap oleh admin, jadi batas ini masih bisa bergeser.</p>}
       </section>
       <div className="dua">

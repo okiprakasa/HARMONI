@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KartuMulai } from "@/komponen/bantuan";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { permintaanAktif, permohonanSaya } from "@/lib/layanan/importir";
@@ -14,6 +15,7 @@ export default async function Saya() {
   const h = hariIni();
   return (
     <div className="tumpuk" style={{ maxWidth: 900 }}>
+      <KartuMulai />
       <div className="rapat"><h1>Permohonan {usaha?.nama}</h1><p className="redup">{daftar.length ? `${daftar.length} permohonan. Yang menunggu data dari Anda ada di atas.` : "Belum ada permohonan yang tercatat untuk perusahaan ini. Bila seharusnya ada, tanyakan kepada petugas PTSP."}</p></div>
       {daftar.length > 0 && (
         <ul className="daftar">

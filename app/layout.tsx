@@ -4,10 +4,13 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DaftarSw } from "@/komponen/daftar-sw";
+import { Bantuan } from "@/komponen/bantuan";
+import { GarisMuat, Halaman, Kembali } from "@/komponen/halaman";
+import { Lambang } from "@/komponen/ikon";
 import { Menu } from "@/komponen/menu";
 import { PenyediaKabar } from "@/komponen/kabar";
 import { MENU, MENU_PUBLIK } from "@/lib/menu";
-import { ambilPengguna } from "@/lib/sesi";
+import { ambilPengguna, BERANDA } from "@/lib/sesi";
 import { NAMA_PERAN } from "@/lib/status";
 
 export const dynamic = "force-dynamic";
@@ -23,21 +26,28 @@ export const viewport: Viewport = { themeColor: "#14294B", width: "device-width"
 
 export default async function Tata({ children }: { children: ReactNode }) {
   const p = await ambilPengguna();
+  const butir = p ? MENU[p.peran] : MENU_PUBLIK, menu = butir.map((b) => b.ke);
+  const inisial = p?.nama.split(/\s+/).slice(0, 2).map((k) => k[0]).join("").toUpperCase();
   return (
     <html lang="id">
       <body>
         <a className="lewati" href="#isi">Langsung ke isi</a>
         <header className="kepala">
-          <Link className="merek" href="/">HARMONI</Link>
-          {p && <Link className="siapa" href="/akun">{p.nama}<span>{NAMA_PERAN[p.peran]}{p.seksi ? `, ${p.seksi}` : ""}</span></Link>}
+          <Kembali menu={menu} beranda={p ? BERANDA[p.peran] : "/"} />
+          <Link className="merek" href="/"><Lambang /><span>HARMONI</span></Link>
+          <div className="kanan">
+            <Bantuan />
+            {p && <Link className="siapa" href="/akun"><span className="teks-siapa">{p.nama}<span>{NAMA_PERAN[p.peran]}{p.seksi ? `, ${p.seksi}` : ""}</span></span><span className="inisial" aria-hidden="true">{inisial}</span></Link>}
+          </div>
         </header>
         {process.env.MODE_PROTOTIPE && (
-          <div className="pita"><p>Prototipe. Semua data di sini fiktif. Jangan memasukkan data atau dokumen asli.</p></div>
+          <div className="pita"><p>Prototipe. Isi data fiktif saja.<span className="layar-lebar-saja"> Jangan memasukkan data atau dokumen asli.</span></p></div>
         )}
+        <GarisMuat />
         <PenyediaKabar>
           <div className="badan">
-            <Menu butir={p ? MENU[p.peran] : MENU_PUBLIK} />
-            <main id="isi">{children}</main>
+            <Menu butir={butir} />
+            <main id="isi"><Halaman menu={menu}>{children}</Halaman></main>
           </div>
         </PenyediaKabar>
         <DaftarSw />

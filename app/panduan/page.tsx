@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-export const metadata: Metadata = { title: "Pasang di HP" };
+import Link from "next/link";
+import { CeritaAlur } from "@/komponen/alur-3d";
+import { Ikon } from "@/komponen/ikon";
+import { PANDUAN } from "@/lib/panduan";
+import { ambilPengguna } from "@/lib/sesi";
+export const metadata: Metadata = { title: "Panduan" };
 
 function Hp({ judul, children }: { judul: string; children: ReactNode }) {
   return (
@@ -28,12 +33,34 @@ const IPHONE: [string, ReactNode][] = [
 ];
 const Langkah = ({ isi }: { isi: [string, ReactNode][] }) => <ol className="langkah-gambar">{isi.map(([teks, gambar], i) => <li key={i}>{gambar}<p><strong>{i + 1}.</strong> {teks}</p></li>)}</ol>;
 
-export default function Panduan() {
+const Contoh = ({ jenis, bagian, isi }: { jenis: string; bagian: number; isi: ReactNode }) => (
+  <span className={`cincin ${jenis}`} style={{ width: 52, height: 52 }} aria-hidden="true"><svg viewBox="0 0 50 50"><circle cx="25" cy="25" r="21" /><circle className="isi-cincin" cx="25" cy="25" r="21" strokeDasharray={132} strokeDashoffset={132 * (1 - bagian)} /></svg>{isi}</span>
+);
+
+export default async function Panduan() {
+  const p = await ambilPengguna(), pegawai = p && p.peran !== "importir";
   return (
     <div className="tumpuk" style={{ maxWidth: 860 }}>
-      <div className="rapat"><h1>Pasang HARMONI di HP</h1><p className="redup">HARMONI dipasang langsung dari peramban, tanpa toko aplikasi.</p></div>
-      <section className="lembar"><h2>Android, memakai Chrome</h2><Langkah isi={ANDROID} /></section>
-      <section className="lembar"><h2>iPhone, memakai Safari</h2><Langkah isi={IPHONE} /><p className="peringatan" style={{ marginTop: 16 }}>Notifikasi di iPhone hanya jalan pada iOS 16.4 ke atas dan setelah HARMONI ditambahkan ke Layar Utama.</p></section>
+      <div className="rapat"><h1>Panduan HARMONI</h1><p className="redup">Alur permohonan, cara kerja harian, dan cara memasang di HP.</p></div>
+      <section className="lembar"><h2>Perjalanan satu permohonan</h2><CeritaAlur /></section>
+      <section className="lembar">
+        <h2>{p ? "Langkah kerja Anda" : "Cara melacak"}</h2>
+        <ol className="langkah-peran">{PANDUAN[p?.peran ?? "publik"].map((l) => <li key={l.judul}><span className="wadah-ikon"><Ikon nama={l.ikon} /></span><div><h3>{l.judul}</h3><p className="kecil">{l.teks}</p>{l.ke && <Link className="kecil tautan-langkah" href={l.ke}>Buka<span className="sr"> {l.judul}</span></Link>}</div></li>)}</ol>
+      </section>
+      {pegawai && (
+        <section className="lembar">
+          <h2>Arti lingkaran</h2>
+          <div className="arti">
+            <div><Contoh jenis="aman" bagian={0.7} isi={<b>21</b>} /><p className="kecil">Sisa hari kerja. Sabtu, Minggu, dan hari libur tidak dihitung.</p></div>
+            <div><Contoh jenis="mendekati" bagian={0.13} isi={<b>4</b>} /><p className="kecil">Kuning, sudah mendekati batas.</p></div>
+            <div><Contoh jenis="lewat" bagian={1} isi={<b>2</b>} /><p className="kecil">Merah, sudah lewat batas sebanyak hari yang tertulis.</p></div>
+            <div><Contoh jenis="berhenti" bagian={1} isi={<Ikon nama="lab" ukuran={22} />} /><p className="kecil">Sedang di lab atau menunggu data. Hitungan berhenti.</p></div>
+          </div>
+        </section>
+      )}
+      <div className="rapat" id="pasang"><h2>Pasang HARMONI di HP</h2><p className="redup">HARMONI dipasang langsung dari peramban, tanpa toko aplikasi. Setelah dipasang, tampilannya penuh satu layar.</p></div>
+      <section className="lembar"><h3>Android, memakai Chrome</h3><Langkah isi={ANDROID} /></section>
+      <section className="lembar"><h3>iPhone, memakai Safari</h3><Langkah isi={IPHONE} /><p className="peringatan" style={{ marginTop: 16 }}>Notifikasi di iPhone hanya jalan pada iOS 16.4 ke atas dan setelah HARMONI ditambahkan ke Layar Utama.</p></section>
     </div>
   );
 }

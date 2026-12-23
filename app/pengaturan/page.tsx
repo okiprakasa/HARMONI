@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KartuMulai } from "@/komponen/bantuan";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { emailGagalPada } from "@/lib/email";
@@ -23,6 +24,7 @@ export default async function Pengaturan() {
   ] as const;
   return (
     <div className="tumpuk sempit">
+      <KartuMulai />
       <h1>Pengaturan</h1>
       {kosong.length > 0 && <p className="peringatan">Hari libur tahun {kosong.join(" dan ")} belum dinyatakan lengkap. Batas waktu yang melewati tahun itu bisa keliru. Isi sesuai SKB 3 Menteri.</p>}
       {emailGagalPada() > 0 && <p className="peringatan keras">Email terakhir gagal dikirim pada {waktuLokal(new Date(emailGagalPada()))}. Selama belum pulih, tidak ada yang bisa menerima kode masuk. Periksa server email.</p>}

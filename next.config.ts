@@ -5,8 +5,9 @@ const config: NextConfig = {
   distDir: process.env.HARMONI_DIST ?? ".next",
   poweredByHeader: false,
   devIndicators: false,
+  agentRules: false,
   serverExternalPackages: ["pg-boss", "web-push", "nodemailer", "read-excel-file", "write-excel-file"],
-  experimental: { authInterrupts: true },
+  experimental: { authInterrupts: true, agentUpgrade: false },
   async headers() {
     return [
       {

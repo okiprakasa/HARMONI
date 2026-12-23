@@ -1,8 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { bacaSurat } from "@/lib/pustaka/formulir";
+import { bacaNaskah } from "@/lib/pustaka/nadine";
 import { kembali, type Status } from "@/lib/status";
 import { Dialog } from "./dialog";
+import { BacaBerkas, isiFormulir, Tempel } from "./isi-otomatis";
 import { Bungkus, Galat, Isian, sifat } from "./isian";
 import { useKabar } from "./kabar";
 import { bacaForm, kirim, useKirim } from "./kirim";
@@ -10,12 +13,14 @@ import { bacaForm, kirim, useKirim } from "./kirim";
 export type Langkah = { ke: Status; nama: string; perluIsian: boolean };
 type Props = { id: string; status: Status; langkah: Langkah[]; hariIni: string; utama?: boolean; ringkas?: boolean; untuk?: string };
 
-const TANGGAL: Partial<Record<Status, string>> = {
+export const TANGGAL: Partial<Record<Status, string>> = {
   permintaan_data: "Tanggal surat permintaan data", uji_lab: "Tanggal ND uji lab", hasil_lab: "Tanggal SHPIB", terbit: "Tanggal PKSI", ditolak: "Tanggal surat penolakan",
 };
-const NOMOR: Partial<Record<Status, string>> = {
+export const NOMOR: Partial<Record<Status, string>> = {
   permintaan_data: "Nomor surat permintaan data", uji_lab: "Nomor ND uji lab", hasil_lab: "Nomor SHPIB", terbit: "Nomor PKSI", ditolak: "Nomor surat penolakan",
 };
+
+const DOKUMEN: Partial<Record<Status, string>> = { permintaan_data: "permintaan_data", uji_lab: "nd_uji_lab", hasil_lab: "shpib", terbit: "pksi", ditolak: "surat_penolakan" };
 
 /** Status tanpa data wajib tersimpan dengan satu ketukan. Sisanya membuka satu dialog pendek. */
 export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, untuk }: Props) {
@@ -27,6 +32,8 @@ export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, unt
   const sibuk = mengirim || memuat;
   // Dialog memegang langkah dan status saat dibuka, supaya isian tidak berpindah ke status lain ketika halaman diperbarui.
   const [terbuka, setTerbuka] = useState<{ langkah: Langkah; dari: Status } | null>(null);
+  const formulir = useRef<HTMLFormElement>(null);
+  const [berkas, setBerkas] = useState<File | null>(null), [kabarTempel, setKabarTempel] = useState<string | null>(null);
   const pertama = langkah[0] ?? terbuka?.langkah;
   if (!pertama) return null;
   const pilihan = terbuka?.langkah ?? pertama;
@@ -46,7 +53,7 @@ export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, unt
       },
     });
   };
-  const buka = (l: Langkah) => { setGalat(null); setTerbuka({ langkah: l, dari: status }); };
+  const buka = (l: Langkah) => { setGalat(null); setBerkas(null); setKabarTempel(null); setTerbuka({ langkah: l, dari: status }); };
   const simpanLangsung = async (l: Langkah) => {
     const d = await jalankan<{ status: Status; nama: string }>(`/api/permohonan/${id}/status`, { dari: status, ke: l.ke, tanggal: hariIni });
     if (d) tersimpan(d);
@@ -66,20 +73,42 @@ export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, unt
       </div>
       <Dialog buka={terbuka !== null} tutup={() => setTerbuka(null)} judul={pilihan.nama}>
         <form
-          className="tumpuk" noValidate key={pilihan.ke}
+          ref={formulir} className="tumpuk" noValidate key={pilihan.ke}
           onSubmit={async (e) => {
             e.preventDefault();
-            const d = await jalankan<{ status: Status; nama: string }>(`/api/permohonan/${id}/status`, { ...bacaForm(e.currentTarget), dari, ke: pilihan.ke });
-            if (d) { setTerbuka(null); tersimpan(d); }
+            const { ikut_berkas, ...isi } = bacaForm(e.currentTarget), jenis = DOKUMEN[pilihan.ke];
+            const d = await jalankan<{ status: Status; nama: string }>(`/api/permohonan/${id}/status`, { ...isi, dari, ke: pilihan.ke });
+            if (!d) return;
+            setTerbuka(null); tersimpan(d);
+            if (berkas && ikut_berkas && jenis) {
+              const f = new FormData();
+              f.set("jenis", jenis); f.set("berkas", berkas);
+              const j = await kirim(`/api/permohonan/${id}/dokumen`, f);
+              if (!j.ok) kabar({ teks: `Status tersimpan, tetapi berkasnya belum. ${j.galat}` });
+              mulai(() => router.refresh());
+            }
           }}
         >
           <h2>{pilihan.nama}</h2>
+          {NOMOR[pilihan.ke] && (
+            <div className="baris isi-cepat">
+              <Tempel nama="Tempel dari Nadine" bantu="Salin kartu naskahnya di Nadine, yang memuat nomor dan tanggalnya." terbaca={(t) => {
+                const n = bacaNaskah(t).find((x) => x.nomor), s = bacaSurat(t);
+                const banyak = isiFormulir(formulir.current!, { nomor: n?.nomor ?? s.nomor, tanggal: n?.tanggal ?? s.tanggal, pos_tetap: s.pos_tetap });
+                setKabarTempel(banyak ? `${banyak} isian terisi. Periksa yang bertanda kuning.` : "Nomor dan tanggal tidak ditemukan di teks itu.");
+                return banyak > 0;
+              }} />
+              <BacaBerkas nama="Isi dari berkas surat" untuk="surat" terbaca={(isi, b) => { setBerkas(b); return isiFormulir(formulir.current!, isi); }} />
+              {kabarTempel && <span className="kecil penuh-baris" role="status">{kabarTempel}</span>}
+            </div>
+          )}
           {NOMOR[pilihan.ke] && <Isian nama="nomor" label={NOMOR[pilihan.ke]!} galat={galat} autoComplete="off" />}
           <Isian nama="tanggal" type="date" label={dari === "permintaan_data" && pilihan.ke === "pemeriksaan_awal" ? "Tanggal data lengkap diterima" : TANGGAL[pilihan.ke] ?? "Tanggal kejadian"} defaultValue={hariIni} max={hariIni} galat={galat} />
           {pilihan.ke === "uji_lab" && <Isian nama="nomor_ceisa" label="Nomor permohonan CEISA (boleh kosong)" autoComplete="off" />}
           {pilihan.ke === "terbit" && <Isian nama="pos_tetap" label="Pos tarif penetapan" inputMode="numeric" placeholder="8 digit" autoComplete="off" galat={galat} />}
           {pilihan.ke === "ditolak" && <Bungkus nama="alasan" label="Alasan penolakan" galat={galat}><textarea {...sifat("alasan", galat)} /></Bungkus>}
           <Bungkus nama="catatan" label={perbaikan ? "Yang perlu diperbaiki" : "Catatan internal (boleh kosong)"} bantu="Tidak tampil untuk PTSP dan pemohon." galat={galat}><textarea {...sifat("catatan", galat, true)} rows={perbaikan ? 4 : 2} /></Bungkus>
+          {berkas && <label className="pilih"><input type="checkbox" name="ikut_berkas" key={berkas.name} defaultChecked={!["terbit", "ditolak"].includes(pilihan.ke)} />{["terbit", "ditolak"].includes(pilihan.ke) ? "Simpan juga berkas ini, dan langsung buka untuk pemohon. Centang bila sudah ditandatangani." : "Simpan juga berkas ini ke dokumen permohonan"}</label>}
           <Galat galat={galat} kolom={kolom} />
           <div className="baris">
             <button className="tombol utama" disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan status"}</button>

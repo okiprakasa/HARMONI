@@ -8,7 +8,7 @@ const HALAMAN: [string | null, string[]][] = [
   ["ptsp", ["/cari", "/ringkasan", "@90001234", "/tiket", "/tiket/baru", "#Barang contoh", "/akun"]],
   ["tu", ["/cari", "/permohonan/baru", "/impor", "@90001242", "/importir", "!PT Kimia Contoh Bersama"]],
   ["importir2@perusahaan.contoh", ["/saya", "~90001244", "/akun"]],
-  ["pelaksana1", ["/berkas", "@90001240", "/faq/kelola", "/tiket", "#Barang contoh", "/tiket/piket"]],
+  ["pelaksana1", ["/panduan", "/berkas", "@90001240", "/faq/kelola", "/tiket", "#Barang contoh", "/tiket/piket"]],
   ["pelaksana2", ["/pustaka", "$Susu Base Contoh 1L", "$Susu Base Contoh 1L/sunting", "$Krimer Nabati Bubuk Contoh", "/pustaka/baru", "/pustaka/arsip", "/pustaka/rujukan", "/pustaka/padanan", "="]],
   ["kasi2", ["/pustaka", "$Susu Base Contoh 1L", "/pustaka/ringkasan", "/pustaka/tinjau"]],
   ["direktur", ["/pustaka", "$Minuman Dasar Kopi Susu Contoh"]],
@@ -44,6 +44,18 @@ for (const [akun, daftar] of HALAMAN) {
     expect(galat).toEqual([]);
   });
 }
+test("jendela dari menu bawah terbaca dan bidang sentuhnya cukup", async ({ page, context, isMobile }) => {
+  await masuk(context, "pelaksana1");
+  for (const [alamat, tombol] of [["/berkas", "Bantuan halaman ini"], ["/berkas", "Tempel dari Nadine"], [`/permohonan/${await berkasId("90001240")}`, "Catat uji lab"]] as const) {
+    await page.goto(alamat);
+    await page.getByRole("button", { name: tombol, exact: true }).click();
+    await expect(page.locator("dialog")).toBeVisible();
+    const axe = await new AxeBuilder({ page }).include("dialog").withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(axe.violations.map((v) => `${tombol}: ${v.id} ${v.nodes[0]?.html}`)).toEqual([]);
+    expect(await page.locator("dialog .tombol.utama:visible").count(), tombol).toBeLessThanOrEqual(1);
+    if (isMobile) expect(await page.locator("dialog button:visible").evaluateAll((e) => e.filter((x) => x.getBoundingClientRect().height < 43.5).length), tombol).toBe(0);
+  }
+});
 test("PWA: manifest, ikon, dan service worker tersedia", async ({ page }) => {
   await page.goto("/");
   const m = await (await page.request.get("/manifest.webmanifest")).json();
