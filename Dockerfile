@@ -16,7 +16,7 @@ RUN npm run build
 
 # Paket yang dijalankan: tanpa alat pengembangan dan bukan sebagai root
 FROM dasar AS app
-ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 FOLDER_BERKAS=/data/berkas
+ENV NEXT_MANUAL_SIG_HANDLE=true NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 FOLDER_BERKAS=/data/berkas
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /opt/yarn* && mkdir -p /data/berkas && chown -R node:node /data
 COPY --from=bangun --chown=node:node /app/.next/standalone ./
 COPY --from=bangun --chown=node:node /app/.next/static ./.next/static

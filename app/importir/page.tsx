@@ -21,7 +21,7 @@ export default async function Importir() {
         {dokumen.length > 0 && (
           <table className="lipat">
             <thead><tr><th>Berkas</th><th>ID Nadine</th><th>Diunggah</th><th><span className="sr">Tindakan</span></th></tr></thead>
-            <tbody>{dokumen.map((d) => <tr key={d.id}><td data-nama="Berkas">{d.status_pindai === "bersih" ? <a href={`/api/dokumen/${d.id}`}>{d.nama_berkas}</a> : <span>{d.nama_berkas}<br /><span className="redup kecil">Sedang dipindai antivirus</span></span>}</td><td data-nama="ID Nadine"><Link href={`/permohonan/${d.permohonan.id}`}>{d.permohonan.id_nadine}</Link></td><td data-nama="Diunggah">{waktuLokal(d.diunggah_pada)}</td><td data-nama="Tindakan">{d.status_pindai === "bersih" && <TombolKirim gaya="tombol" alamat={`/api/dokumen/${d.id}/nadine`} nama="Sudah dicatat" berhasil="Dokumen ditandai sudah dicatat di Nadine." />}</td></tr>)}</tbody>
+            <tbody>{dokumen.map((d) => <tr key={d.id}><td data-nama="Berkas">{d.status_pindai === "bersih" ? <a href={`/api/dokumen/${d.id}`}>{d.nama_berkas}</a> : <span>{d.nama_berkas}<br /><span className="redup kecil">Sedang dipindai antivirus</span></span>}</td><td data-nama="ID Nadine"><Link href={`/permohonan/${d.permohonan.id}`}>{d.permohonan.id_nadine}</Link></td><td data-nama="Diunggah">{waktuLokal(d.diunggah_pada)}</td><td data-nama="Tindakan">{d.status_pindai === "bersih" && <TombolKirim gaya="tombol" alamat={`/api/dokumen/${d.id}/nadine`} nama="Sudah dicatat" untuk={d.nama_berkas} berhasil="Dokumen ditandai sudah dicatat di Nadine." />}</td></tr>)}</tbody>
           </table>
         )}
       </section>
@@ -35,7 +35,7 @@ export default async function Importir() {
         {akun.length > 0 && (
           <table className="lipat">
             <thead><tr><th>Nama</th><th>Perusahaan</th><th>Email</th><th>Akun</th><th><span className="sr">Tindakan</span></th></tr></thead>
-            <tbody>{akun.map((a) => <tr key={a.id}><td data-nama="Nama">{a.nama}</td><td data-nama="Perusahaan">{a.perusahaan?.nama}</td><td data-nama="Email">{a.email}</td><td data-nama="Akun">{a.aktif ? "Aktif" : "Tidak aktif"}</td><td data-nama="Tindakan"><TombolKirim alamat={`/api/importir/akun/${a.id}`} cara="PUT" isi={{ aktif: !a.aktif }} nama={a.aktif ? "Nonaktifkan" : "Aktifkan"} berhasil={a.aktif ? "Akun dinonaktifkan." : "Akun aktif lagi."} yakin={a.aktif ? "Nonaktifkan akun ini? Orangnya langsung keluar dan tidak bisa masuk lagi." : undefined} /></td></tr>)}</tbody>
+            <tbody>{akun.map((a) => <tr key={a.id}><td data-nama="Nama">{a.nama}</td><td data-nama="Perusahaan">{a.perusahaan?.nama}</td><td data-nama="Email">{a.email}</td><td data-nama="Akun">{a.aktif ? "Aktif" : "Tidak aktif"}</td><td data-nama="Tindakan"><TombolKirim alamat={`/api/importir/akun/${a.id}`} cara="PUT" isi={{ aktif: !a.aktif }} nama={a.aktif ? "Nonaktifkan" : "Aktifkan"} untuk={a.nama} berhasil={a.aktif ? "Akun dinonaktifkan." : "Akun aktif lagi."} yakin={a.aktif ? "Nonaktifkan akun ini? Orangnya langsung keluar dan tidak bisa masuk lagi." : undefined} /></td></tr>)}</tbody>
           </table>
         )}
       </section>

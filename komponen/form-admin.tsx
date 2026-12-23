@@ -10,7 +10,7 @@ type Pg = { id: string; nama: string; email: string; peran: string; seksi: strin
 export function FormPengguna({ awal, peran, seksi }: { awal?: Pg; peran: [string, string][]; seksi: string[] }) {
   return (
     <FormDialog
-      alamat={awal ? `/api/pengguna/${awal.id}` : "/api/pengguna"} cara={awal ? "PUT" : "POST"} tombol={awal ? "Ubah" : "Tambah pengguna"} judul={awal ? "Ubah pengguna" : "Tambah pengguna"} simpan="Simpan pengguna" berhasil="Pengguna tersimpan." gaya={awal ? "tombol polos" : "tombol utama"}
+      alamat={awal ? `/api/pengguna/${awal.id}` : "/api/pengguna"} cara={awal ? "PUT" : "POST"} tombol={awal ? "Ubah" : "Tambah pengguna"} untuk={awal?.nama} judul={awal ? "Ubah pengguna" : "Tambah pengguna"} simpan="Simpan pengguna" berhasil="Pengguna tersimpan." gaya={awal ? "tombol polos" : "tombol utama"}
       tetap={awal ? undefined : { aktif: true }}
       anak={(g) => (
         <>
@@ -26,14 +26,13 @@ export function FormPengguna({ awal, peran, seksi }: { awal?: Pg; peran: [string
   );
 }
 
-export function FormLibur({ tahun }: { tahun: number }) {
+export function FormLibur() {
   return (
     <FormDialog
-      alamat="/api/libur" tombol="Tambah hari libur" judul="Tambah hari libur" simpan="Simpan hari libur" berhasil="Hari libur tersimpan." gaya="tombol utama"
+      alamat="/api/libur" tombol="Tambah hari libur" judul="Tambah hari libur" simpan="Simpan hari libur" berhasil="Hari libur tersimpan. Batas yang masih berjalan sudah dihitung ulang." gaya="tombol utama"
       anak={(g) => (
         <>
-          <Isian nama="tanggal" type="date" label="Tanggal" min={`${tahun - 1}-01-01`} galat={g} />
-          <Isian nama="keterangan" label="Keterangan" galat={g} />
+          <Bungkus nama="daftar" label="Tanggal dan keterangan" galat={g} bantu="Satu hari per baris. Boleh ditempel sekaligus dari daftar SKB 3 Menteri."><textarea {...sifat("daftar", g, true)} rows={7} placeholder={"17 Agustus 2027 Hari Kemerdekaan\n25/12/2027 Hari Natal"} /></Bungkus>
           <Bungkus nama="jenis" label="Jenis"><select {...sifat("jenis")}><option value="nasional">Libur nasional</option><option value="cuti_bersama">Cuti bersama</option></select></Bungkus>
         </>
       )}
@@ -63,7 +62,7 @@ export function FormPengaturan({ kunci, hariIni, susun, children }: { kunci: "at
         <Isian kunci={`${kunci}-dasar_tertulis`} nama="dasar_tertulis" label="Dasar tertulis" placeholder="Misalnya nomor dan tanggal ND" galat={galat} />
       </div>
       <Pesan galat={galat} />
-      <div><button className={susun ? "tombol" : "tombol utama"} disabled={sibuk}>Simpan pengaturan</button></div>
+      <div><button className={susun ? "tombol" : "tombol utama"} disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan pengaturan"}</button></div>
     </form>
   );
 }

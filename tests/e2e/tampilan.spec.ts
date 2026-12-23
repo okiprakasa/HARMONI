@@ -5,7 +5,7 @@ import { berkasId, db, masuk } from "./bantu";
 const HALAMAN: [string | null, string[]][] = [
   [null, ["/", "/faq", "/panduan", "/masuk", "/daftar"]],
   ["ptsp", ["/cari", "@90001234", "/tiket", "/tiket/baru", "#Barang contoh", "/akun"]],
-  ["tu", ["/permohonan/baru", "/impor", "@90001242", "/importir", "!PT Kimia Contoh Bersama"]],
+  ["tu", ["/cari", "/permohonan/baru", "/impor", "@90001242", "/importir", "!PT Kimia Contoh Bersama"]],
   ["importir2@perusahaan.contoh", ["/saya", "~90001244", "/akun"]],
   ["pelaksana1", ["/berkas", "@90001240", "/faq/kelola", "/tiket", "#Barang contoh", "/tiket/piket"]],
   ["kasi1", ["/berkas", "/dasbor", "/tiket", "#Perkembangan permohonan", "/tiket/piket"]],

@@ -1,14 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import type { Status } from "@/lib/status";
+import { kembali, type Status } from "@/lib/status";
 import { Dialog } from "./dialog";
 import { Bungkus, Galat, Isian, sifat } from "./isian";
 import { useKabar } from "./kabar";
 import { bacaForm, kirim, useKirim } from "./kirim";
 
 export type Langkah = { ke: Status; nama: string; perluIsian: boolean };
-type Props = { id: string; status: Status; langkah: Langkah[]; hariIni: string; utama?: boolean; ringkas?: boolean };
+type Props = { id: string; status: Status; langkah: Langkah[]; hariIni: string; utama?: boolean; ringkas?: boolean; untuk?: string };
 
 const TANGGAL: Partial<Record<Status, string>> = {
   permintaan_data: "Tanggal surat permintaan data", uji_lab: "Tanggal ND uji lab", hasil_lab: "Tanggal SHPIB", terbit: "Tanggal PKSI", ditolak: "Tanggal surat penolakan",
@@ -18,7 +18,7 @@ const NOMOR: Partial<Record<Status, string>> = {
 };
 
 /** Status tanpa data wajib tersimpan dengan satu ketukan. Sisanya membuka satu dialog pendek. */
-export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas }: Props) {
+export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, untuk }: Props) {
   const router = useRouter();
   const kabar = useKabar();
   const { sibuk: mengirim, galat, setGalat, jalankan } = useKirim();
@@ -52,12 +52,13 @@ export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas }: P
     if (d) tersimpan(d);
     else buka(l);
   };
-  const kolom = ["tanggal", "nomor", "pos_tetap", "alasan"];
+  const kolom = ["tanggal", "nomor", "pos_tetap", "alasan", "catatan"];
+  const perbaikan = kembali(pilihan.ke, dari);
 
   return (
     <>
       <div className="baris">
-        <button type="button" className={utama ? "tombol utama" : "tombol"} disabled={sibuk} onClick={() => (pertama.perluIsian ? buka(pertama) : simpanLangsung(pertama))}>{pertama.nama}</button>
+        <button type="button" className={utama ? "tombol utama" : "tombol"} disabled={sibuk} aria-label={untuk && `${pertama.nama}, ${untuk}`} onClick={() => (pertama.perluIsian ? buka(pertama) : simpanLangsung(pertama))}>{pertama.nama}</button>
         {!ringkas && langkah.slice(1).map((l) => (
           <button key={l.ke} type="button" className="tombol" disabled={sibuk} onClick={() => (l.perluIsian ? buka(l) : simpanLangsung(l))}>{l.nama}</button>
         ))}
@@ -78,10 +79,10 @@ export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas }: P
           {pilihan.ke === "uji_lab" && <Isian nama="nomor_ceisa" label="Nomor permohonan CEISA (boleh kosong)" autoComplete="off" />}
           {pilihan.ke === "terbit" && <Isian nama="pos_tetap" label="Pos tarif penetapan" inputMode="numeric" placeholder="8 digit" autoComplete="off" galat={galat} />}
           {pilihan.ke === "ditolak" && <Bungkus nama="alasan" label="Alasan penolakan" galat={galat}><textarea {...sifat("alasan", galat)} /></Bungkus>}
-          <Bungkus nama="catatan" label="Catatan internal (boleh kosong)" bantu="Tidak tampil untuk PTSP dan pemohon."><textarea {...sifat("catatan", null, true)} rows={2} /></Bungkus>
+          <Bungkus nama="catatan" label={perbaikan ? "Yang perlu diperbaiki" : "Catatan internal (boleh kosong)"} bantu="Tidak tampil untuk PTSP dan pemohon." galat={galat}><textarea {...sifat("catatan", galat, true)} rows={perbaikan ? 4 : 2} /></Bungkus>
           <Galat galat={galat} kolom={kolom} />
           <div className="baris">
-            <button className="tombol utama" disabled={sibuk}>Simpan status</button>
+            <button className="tombol utama" disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan status"}</button>
             <button type="button" className="tombol" onClick={() => setTerbuka(null)}>Tutup tanpa menyimpan</button>
           </div>
         </form>

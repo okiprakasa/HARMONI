@@ -13,7 +13,7 @@ export default async function Jam() {
   const a = await ambilPengaturan("aturan_jam");
   return (
     <div className="tumpuk" style={{ maxWidth: 800 }}>
-      <div className="rapat"><h1>Jam layanan</h1><p>Berkas lama tetap memakai aturan yang berlaku saat permohonannya diterima. Tanggal mentah selalu disimpan, sehingga hitungan bisa diulang dengan acuan lain.</p></div>
+      <div className="rapat"><h1>Jam layanan</h1><p>Berkas lama tetap memakai aturan yang berlaku saat permohonannya diterima. Tanggal asli selalu disimpan, sehingga hitungan bisa diulang dengan acuan lain.</p></div>
       <p className="peringatan">Acuan setelah hasil lab perlu dasar tertulis. Sebelum dasarnya diisi, angkanya hanya untuk internal dan tidak dipakai untuk menjawab pihak luar.</p>
       <FormPengaturan kunci="aturan_jam" hariIni={hariIni()}>
         <fieldset>
@@ -30,7 +30,7 @@ export default async function Jam() {
           <Isian nama="peringatan_kuning" type="number" label="Peringatan sebelum batas (hari kerja)" defaultValue={a.peringatan_kuning} />
         </div>
       </FormPengaturan>
-      <RiwayatPengaturan kunci="aturan_jam" tulis={(n: AturanJam) => `${NAMA[n.acuan_jam]}, ${n.batas_keputusan}/${n.batas_data}/${n.batas_ambil_contoh} hari, peringatan ${n.peringatan_kuning} hari`} />
+      <RiwayatPengaturan kunci="aturan_jam" tulis={(n: AturanJam) => `${NAMA[n.acuan_jam]}, keputusan ${n.batas_keputusan} hari kerja, data ${n.batas_data} hari kerja, ambil contoh ${n.batas_ambil_contoh} hari kalender, peringatan ${n.peringatan_kuning} hari kerja sebelum batas`} />
     </div>
   );
 }

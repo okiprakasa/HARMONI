@@ -154,7 +154,7 @@ test("kasus 3: pelaksana diberi tahu sekali pada 4 September dan status tidak be
   const { periksaBatas } = await import("@/lib/pekerjaan");
   const id = await berkasId("90001236");
   // Hanya berkas ini, karena uji lain yang berjalan bersamaan bisa punya batas yang sama.
-  const kunci = `data-lewat:2026-09-03:${id}`;
+  const kunci = { startsWith: `data-lewat:2026-09-03:${id}` };
   // Tunggu pemeriksaan harian saat server menyala, supaya tidak menyela uji ini.
   await expect.poll(() => db.notifikasi.count({ where: { kunci_unik: kunci } })).toBe(1);
   await db.notifikasi.deleteMany({ where: { kunci_unik: kunci } });
@@ -170,7 +170,9 @@ test("PTSP menemukan permohonan dengan empat cara, tanpa hitungan hari dan catat
   await masuk(context, "ptsp");
   await page.goto("/cari");
   for (const kata of ["90001234", "rasa nusantara", "susu base", "PKSI-CTH-01"]) {
+    const jawaban = page.waitForResponse((r) => r.url().endsWith("/api/cari") && r.request().postData()?.includes(kata) === true);
     await page.getByLabel("Cari permohonan").fill(kata);
+    expect((await (await jawaban).json()).map((x: { id_nadine: string }) => x.id_nadine)).toContain("90001234");
     await expect(page.locator(".daftar li").filter({ hasText: "90001234" })).toContainText("Terbit");
   }
   await page.locator(".daftar li").filter({ hasText: "90001234" }).getByRole("link").click();
@@ -222,8 +224,8 @@ test("keluar dari semua perangkat mengakhiri sesi di perangkat lain", async ({ p
   await db.langganan_push.create({ data: { pengguna_id: p.id, endpoint: `https://fcm.googleapis.com/uji-${idBaru()}`, p256dh: "x", auth: "x" } });
   expect((await lain.request.get("/akun", { maxRedirects: 0 })).status()).toBe(200);
   await page.goto("/akun");
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Keluar dari semua perangkat" }).click();
+  await page.locator("dialog").getByRole("button", { name: "Keluar dari semua perangkat" }).click();
   await expect(page).toHaveURL("/");
   expect((await lain.request.get("/akun", { maxRedirects: 0 })).status()).toBe(307);
   expect(await db.langganan_push.count({ where: { pengguna_id: p.id } })).toBe(0);

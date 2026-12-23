@@ -22,7 +22,7 @@ export default async function KolomTampilHalaman() {
           </tbody>
         </table>
       </FormPengaturan>
-      <RiwayatPengaturan kunci="kolom_tampil" tulis={(n: KolomTampil) => PIHAK.map(([p, nama]) => `${nama}: ${(Object.keys(KOLOM) as Kolom[]).filter((k) => n[p][k]).map((k) => KOLOM[k].toLowerCase()).join(", ") || "hanya tahap"}`).join(". ")} />
+      <RiwayatPengaturan kunci="kolom_tampil" tulis={(n: KolomTampil) => PIHAK.map(([p, nama]) => `${nama}: ${(Object.keys(KOLOM) as Kolom[]).filter((k) => n[p][k]).map((k) => KOLOM[k][0]!.toLowerCase() + KOLOM[k].slice(1)).join(", ") || "hanya tahap"}`).join(". ")} />
     </div>
   );
 }

@@ -43,12 +43,20 @@ export const hariKerjaMulai = (t: Tanggal, libur: HariLibur): Tanggal => tambahH
 /** Hari Senin pada minggu yang memuat tanggal itu. */
 export const seninDari = (t: Tanggal): Tanggal => tambahHariKalender(t, -((new Date(keMs(t)).getUTCDay() + 6) % 7));
 
+const KOSONG: HariLibur = new Set();
+/** Banyaknya hari Senin sampai Jumat sejak Senin, 5 Januari 1970, sampai dengan tanggal itu. */
+function mingguan(t: Tanggal): number {
+  const hari = keMs(t) / SEHARI - 3; // 1 berarti Senin pertama itu
+  const minggu = Math.floor((hari - 1) / 7);
+  return minggu * 5 + Math.min(hari - minggu * 7, 5);
+}
+
 /** Banyaknya hari kerja setelah `dari` sampai dengan `sampai`. */
 export function hitungHariKerja(dari: Tanggal, sampai: Tanggal, libur: HariLibur): number {
-  let n = 0;
-  for (let ms = keMs(dari) + SEHARI; ms <= keMs(sampai); ms += SEHARI) {
-    if (adalahHariKerja(keTanggal(ms), libur)) n++;
-  }
+  if (sampai <= dari) return 0;
+  // Senin sampai Jumat dihitung sekaligus, lalu dikurangi hari libur yang jatuh di dalamnya.
+  let n = mingguan(sampai) - mingguan(dari);
+  for (const l of libur) if (l > dari && l <= sampai && adalahHariKerja(l, KOSONG)) n--;
   return n;
 }
 

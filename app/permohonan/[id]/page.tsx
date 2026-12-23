@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Bagikan, BatalkanPendaftaran, BuatKode, CatatContoh, TambahRujukan, UnggahDokumen } from "@/komponen/aksi-berkas";
+import { Bagikan, BatalkanPendaftaran, BuatKode, CatatContoh, CatatHardcopy, PerbaikiNomor, TambahRujukan, UnggahDokumen } from "@/komponen/aksi-berkas";
 import { DaftarDokumen } from "@/komponen/daftar-dokumen";
 import { GarisJejak } from "@/komponen/garis-jejak";
 import { RincianLuar } from "@/komponen/rincian-luar";
@@ -38,12 +38,17 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
     if (b.dibatalkan_pada) notFound();
     const luar = saringLuar(b, (await ambilPengaturan("kolom_tampil")).ptsp, libur);
     return (
-      <div className="tumpuk sempit">
+      <div className="tumpuk">
         <div className="rapat"><h1>{luar.barang ?? `Permohonan ${luar.id_nadine}`}</h1><p className="redup">ID Nadine {luar.id_nadine}. Tahap sekarang: {luar.tahap}.</p></div>
-        <section className="lembar"><h2>Garis jejak</h2><GarisJejak titik={luar.jejak} /><RincianLuar d={luar} /></section>
-        {daftarDokumen && <section className="lembar"><h2>Dokumen</h2>{daftarDokumen}</section>}
-        <div><Link className="tombol" href={`/tiket/baru?nadine=${b.id_nadine}`}>Tanya analis tentang berkas ini</Link></div>
-        <BuatKode id={id} />
+        <div className="dua">
+          <section className="lembar"><h2>Garis jejak</h2><GarisJejak titik={luar.jejak} /><RincianLuar d={luar} /></section>
+          <div className="tumpuk">
+            {daftarDokumen && <section className="lembar"><h2>Dokumen</h2>{daftarDokumen}</section>}
+            <div><Link className="tombol" href={`/tiket/baru?nadine=${b.id_nadine}`}>Tanya analis tentang berkas ini</Link></div>
+            <BuatKode id={id} />
+          </div>
+        </div>
+        <p><Link href="/cari">Kembali ke pencarian</Link></p>
       </div>
     );
   }
@@ -72,6 +77,8 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
     if (r.status === "ditolak") return `Surat nomor ${b.nomor_tolak}. ${b.alasan_tolak}`;
     return "";
   };
+  const nomorSurat = (r: (typeof riwayat)[number]) =>
+    b.permintaan_data.find((x) => x.riwayat_id === r.id)?.nomor ?? b.uji_lab.find((x) => x.riwayat_id === r.id)?.nomor_nd ?? b.uji_lab.find((x) => x.riwayat_selesai_id === r.id)?.nomor_shpib ?? (r.status === "terbit" ? b.nomor_pksi : r.status === "ditolak" ? b.nomor_tolak : null);
   const dibatalkan = riwayat.filter((r) => r.dibatalkan_pada);
   const jenisUnggah = Object.entries(JENIS_DOKUMEN).filter(([k]) => !tu || ["permohonan", "lampiran"].includes(k));
   const ya = (x: boolean) => (x ? "Ya" : "Tidak");
@@ -82,7 +89,8 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
     ["Merek dan tipe", b.merek], ["Data pendukung", b.data_pendukung], ["Pelabuhan pemasukan", b.pelabuhan], ["Penjelasan barang", b.uraian], ["Pendapat pos tarif", tampilPos(b.pos_pendapat)],
     ["Sedang diajukan PIB", ya(b.sedang_pib)], ["Sedang keberatan atau banding", ya(b.sedang_keberatan)],
     ["Pos tarif penetapan", tampilPos(b.pos_tetap)], ["Pelaksana", b.pelaksana?.nama ?? "Belum dibagikan"], ["Seksi", b.seksi],
-    ["Meninjau PKSI", b.asal && <Link href={`/permohonan/${b.asal.id}`}>{b.asal.nomor_pksi}</Link>],
+    ["Hardcopy diterima", b.tanggal_hardcopy ? tglPanjang(isi(b.tanggal_hardcopy)) : tu && "Belum dicatat"],
+    ["Meninjau PKSI", b.asal ? <Link href={`/permohonan/${b.asal.id}`}>{b.asal.nomor_pksi}</Link> : b.nomor_pksi_asal && `${b.nomor_pksi_asal} (belum tercatat di HARMONI)`],
     ["Peninjauan", b.peninjauan.length > 0 && b.peninjauan.map((x) => <Link key={x.id} href={`/permohonan/${x.id}`}>{x.id_nadine}</Link>)],
   ];
 
@@ -114,6 +122,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             <h2>Garis jejak</h2>
             <GarisJejak titik={riwayat.filter((r) => !r.dibatalkan_pada).map((r) => ({
               tanggal: isi(r.tanggal_kejadian), judul: STATUS[r.status].nama, keterangan: surat(r), catatan: r.catatan ?? undefined, pelaku: `${r.pelaku?.nama ?? "Sistem"}, dicatat ${waktuLokal(r.dicatat_pada)}`,
+              aksi: pegang && nomorSurat(r) ? <PerbaikiNomor id={id} riwayat_id={r.id} nomor={nomorSurat(r)!} /> : undefined,
             }))} />
             {!batal && bolehUrungkan(p, b) && <div style={{ marginTop: 12 }}><UrungkanStatus id={id} status={b.status} nama={STATUS[b.status].nama} /></div>}
             {dibatalkan.length > 0 && (
@@ -127,13 +136,6 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             <h2 style={{ margin: 0 }}>Dokumen</h2>
             {daftarDokumen || <p className="redup">Belum ada dokumen.</p>}
             {(tu || pegang) && <div><UnggahDokumen id={id} jenis={jenisUnggah} maks={maks_mb} /></div>}
-          </section>
-        </div>
-        <div className="tumpuk">
-          <section className="lembar">
-            <h2>Data pokok</h2>
-            <dl className="data">{pokok.filter(([, v]) => v).map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-            {tu && <div className="baris" style={{ marginTop: 12 }}><Link className="tombol polos" href={`/permohonan/${id}/perbaiki`}>Perbaiki data</Link><BatalkanPendaftaran id={id} /></div>}
           </section>
           <section className="lembar">
             <h2>Barang contoh</h2>
@@ -153,6 +155,13 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
               {(tu || pegang) && <TambahRujukan id={id} />}
             </section>
           )}
+        </div>
+        <div className="tumpuk">
+          <section className="lembar">
+            <h2>Data pokok</h2>
+            <dl className="data">{pokok.filter(([, v]) => v).map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            {tu && <div className="baris" style={{ marginTop: 12 }}><Link className="tombol polos" href={`/permohonan/${id}/perbaiki`}>Perbaiki data</Link><CatatHardcopy id={id} hariIni={hariIni()} awal={isiAtauNull(b.tanggal_hardcopy)} /><BatalkanPendaftaran id={id} /></div>}
+          </section>
           {notif.length > 0 && (
             <section className="lembar">
               <h2>Email ke pemohon</h2>
@@ -170,6 +179,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
           {tu && <BuatKode id={id} />}
         </div>
       </div>
+      <p>{["pelaksana", "kasi"].includes(p.peran) ? <Link href="/berkas">Kembali ke {p.peran === "kasi" ? "berkas seksi" : "berkas saya"}</Link> : <Link href="/cari">Kembali ke pencarian</Link>}</p>
     </div>
   );
 }

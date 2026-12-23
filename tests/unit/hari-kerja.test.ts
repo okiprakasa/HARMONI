@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batasAmbilContoh, batasData, hariKerjaMulai, hitungHariKerja, hitungJam, seninDari, tambahHariKerja, type AturanJam, type MasukanJam } from "@/lib/hari-kerja";
+import { adalahHariKerja, batasAmbilContoh, batasData, hariKerjaMulai, hitungHariKerja, hitungJam, seninDari, tambahHariKerja, type AturanJam, type MasukanJam } from "@/lib/hari-kerja";
 
 const libur = new Set(["2026-08-17", "2026-08-25"]);
 const aturan = (acuan_jam: AturanJam["acuan_jam"]): AturanJam => ({
@@ -85,4 +85,16 @@ describe("piket dan jadwal mingguan", () => {
     for (const t of ["2026-12-21", "2026-12-23", "2026-12-27"]) expect(seninDari(t)).toBe("2026-12-21");
     expect(seninDari("2027-01-01")).toBe("2026-12-28");
   });
+});
+
+it("hitungan cepat sama dengan hitungan satu per satu, untuk semua awal dan panjang rentang", () => {
+  const awal = Date.UTC(2026, 6, 25), tgl = (n: number) => new Date(awal + n * 86_400_000).toISOString().slice(0, 10);
+  for (let a = 0; a < 21; a++) {
+    let n = 0;
+    for (let b = a; b < 60; b++) {
+      if (b > a && adalahHariKerja(tgl(b), libur)) n++;
+      expect(hitungHariKerja(tgl(a), tgl(b), libur), `${tgl(a)} sampai ${tgl(b)}`).toBe(n);
+    }
+  }
+  expect(hitungHariKerja("2026-08-20", "2026-08-10", libur)).toBe(0);
 });

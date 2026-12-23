@@ -1,4 +1,5 @@
 import { db, type Koneksi } from "./db";
+import { kodeGalat } from "./galat";
 import { enkripsi } from "./kripto";
 import { ambilPengaturan } from "./pengaturan";
 
@@ -38,6 +39,12 @@ export async function kabariImportir(k: Koneksi, p: { id: string; id_nadine: str
     await kabariPegawai(k, u.id, { judul: "Perubahan status", isi: kalimatPemohon(p.id_nadine, tahap), permohonan_id: p.id, tautan: `/saya/${p.id}`, riwayat_id, tunda: tunda_detik, telegram: true });
 }
 
+/** Pengingat untuk akun importir sebelum batas penyampaian data. */
+export async function ingatkanImportir(k: Koneksi, p: { id: string; id_nadine: string }, perusahaan_id: string, batas: string) {
+  for (const u of await k.pengguna.findMany({ where: { peran: "importir", aktif: true, perusahaan_id }, select: { id: true } }))
+    await kabariPegawai(k, u.id, { judul: "Batas penyampaian data", isi: `Batas penyampaian data pada permohonan ${p.id_nadine} sudah dekat. Buka HARMONI untuk melihatnya.`, permohonan_id: p.id, tautan: `/saya/${p.id}`, kunci_unik: `ingat-data:${batas}:${p.id}:${u.id}` });
+}
+
 /** Email umum yang tidak terkait permohonan. */
 export async function kirimSurat(k: Koneksi, email: string, judul: string, isi: string) {
   if ((await ambilPengaturan("notifikasi", k)).email) await antre(k, { kanal: "email", email, judul, isi });
@@ -47,7 +54,7 @@ export async function kirimKodeVerifikasi(k: Koneksi, p: { id: string; id_nadine
   if (!(await ambilPengaturan("notifikasi", k)).email) return;
   await antre(k, {
     kanal: "email", email, permohonan_id: p.id, judul: `Kode verifikasi permohonan ${p.id_nadine}`,
-    isi: `Permohonan Anda terdaftar dengan nomor lacak ${p.id_nadine}.\nKode verifikasi: ${kode}\n\nMasukkan nomor lacak dan kode verifikasi di ${process.env.APP_URL} untuk melihat status permohonan. Simpan kode ini dan jangan berikan kepada pihak lain.`,
+    isi: `Kode untuk melacak permohonan ${p.id_nadine}. Kode sebelumnya, bila ada, sudah tidak berlaku.\nNomor lacak: ${p.id_nadine}\nKode verifikasi: ${kode}\n\nMasukkan nomor lacak dan kode verifikasi di ${process.env.APP_URL} untuk melihat status permohonan. Simpan kode ini dan jangan berikan kepada pihak lain.`,
   });
 }
 
@@ -71,6 +78,6 @@ export async function bangunkanAntrean() {
     const siap = await db.notifikasi.findMany({ where: { status: "antre", percobaan: 0 }, select: { id: true, kirim_setelah: true }, take: 100 });
     for (const n of siap) await boss.send("kirim", { id: n.id }, { startAfter: n.kirim_setelah, singletonKey: n.id });
   } catch (e) {
-    console.error("Antrean belum bisa dibangunkan:", e instanceof Error ? e.message : e);
+    console.error("Antrean belum bisa dibangunkan:", kodeGalat(e));
   }
 }

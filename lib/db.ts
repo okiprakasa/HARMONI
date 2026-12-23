@@ -1,5 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient, type Prisma } from "@/lib/generated/prisma/client";
+import { Prisma, PrismaClient } from "@/lib/generated/prisma/client";
 
 const g = globalThis as unknown as { harmoniDb?: PrismaClient };
 export const db = (g.harmoniDb ??= new PrismaClient({
@@ -8,3 +8,4 @@ export const db = (g.harmoniDb ??= new PrismaClient({
 /** Koneksi biasa atau koneksi di dalam transaksi. */
 export type Koneksi = Prisma.TransactionClient;
 export type { Prisma };
+export const DbNull = Prisma.DbNull;

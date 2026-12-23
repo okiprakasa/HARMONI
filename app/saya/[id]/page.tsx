@@ -29,11 +29,12 @@ export default async function SatuPermohonan({ params }: { params: Promise<{ id:
       {minta && (
         <section className="lembar rapat">
           <h2>Data tambahan diminta</h2>
-          <p>Surat bertanggal {tglPanjang(isi(minta.tanggal))}. {lewat ? <>Batas penyampaian sudah lewat pada <strong>{tglPanjang(isi(minta.batas))}</strong>. Berkas masih bisa diunggah, tetapi keputusannya ada pada analis.</> : <>Sampaikan paling lambat <strong>{tglPanjang(isi(minta.batas))}</strong>.</>} Data yang diminta tercantum dalam surat.</p>
-          <div><UnggahDokumen id={b.id} maks={maks_mb} utama /></div>
+          <p>Surat nomor {minta.nomor} tanggal {tglPanjang(isi(minta.tanggal))}. {lewat ? <>Batas penyampaian sudah lewat pada <strong>{tglPanjang(isi(minta.batas))}</strong>. Berkas masih bisa diunggah, tetapi keputusannya ada pada analis.</> : <>Sampaikan paling lambat <strong>{tglPanjang(isi(minta.batas))}</strong>.</>} Data yang diminta tercantum dalam surat.</p>
+          <div><UnggahDokumen id={b.id} maks={maks_mb} utama nama="Unggah data tambahan" /></div>
           <p className="redup kecil">Data dinyatakan lengkap setelah diperiksa analis, bukan saat diunggah.</p>
         </section>
       )}
+      {!keputusan.length && kolom.importir.dokumen && b.status === "terbit" && <section className="lembar rapat"><h2>Keputusan</h2><p>PKSI sudah terbit, tetapi berkasnya belum tersedia di sini. Tanyakan kepada petugas PTSP bila Anda membutuhkannya sekarang.</p></section>}
       {keputusan.length > 0 && <section className="lembar"><h2>Keputusan</h2><DaftarDokumen dokumen={keputusan} id={p.id} bisaTarik={() => false} /></section>}
       <section className="lembar"><h2>Garis jejak</h2><GarisJejak titik={luar.jejak} /><RincianLuar d={luar} /></section>
       {unggahan.length > 0 && <section className="lembar"><h2>Unggahan Anda</h2><DaftarDokumen dokumen={unggahan} id={p.id} bisaTarik={(d) => Boolean(minta) && !d.dicatat_di_nadine} /></section>}

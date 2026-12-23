@@ -96,6 +96,7 @@ model otp {
   id          String    @id @default(uuid(7)) @db.Uuid
   email       String
   guna        String    @default("masuk") // masuk atau daftar
+  peminta     String? // hash kue peramban yang meminta kode
   kode_hash   String
   kedaluwarsa DateTime  @db.Timestamptz
   percobaan   Int       @default(0)
@@ -173,6 +174,7 @@ model permohonan {
   kode_verifikasi  String // hash
   jenis            JenisPermohonan  @default(baru)
   asal_id          String?          @db.Uuid
+  nomor_pksi_asal  String? // tetap tersimpan walau PKSI asalnya belum ada di HARMONI
   importir_id      String           @db.Uuid
   nama_barang      String
   merek            String?
@@ -188,6 +190,7 @@ model permohonan {
   tanggal_surat    DateTime?        @db.Date
   tanggal_diterima DateTime         @db.Date
   tanggal_lengkap  DateTime         @db.Date
+  tanggal_hardcopy DateTime?        @db.Date
   seksi            String?
   pelaksana_id     String?          @db.Uuid
   status           StatusPermohonan @default(terdaftar)
@@ -219,6 +222,10 @@ model permohonan {
   @@index([id_nadine])
   @@index([status])
   @@index([pelaksana_id])
+  @@index([importir_id])
+  @@index([asal_id])
+  @@index([nomor_pksi])
+  @@index([tanggal_diterima(sort: Desc)])
 }
 
 model riwayat_status {
@@ -315,6 +322,12 @@ model hari_libur {
   jenis      String // nasional atau cuti_bersama
 }
 
+/// Tahun yang daftar liburnya sudah dinyatakan lengkap oleh admin.
+model tahun_libur {
+  tahun        Int      @id
+  dicatat_pada DateTime @default(now()) @db.Timestamptz
+}
+
 model pengaturan {
   id             String   @id @default(uuid(7)) @db.Uuid
   urutan         Int      @default(autoincrement())
@@ -338,6 +351,7 @@ model faq {
   status         StatusFaq    @default(draf)
   usulan         Json? // perubahan pada FAQ tayang yang menunggu persetujuan
   catatan        String? // hanya untuk pegawai Klasbar
+  alasan_kembali String? // terisi saat Kasi mengembalikan usulan
   diusulkan_oleh String?      @db.Uuid
   disetujui_oleh String?      @db.Uuid
   mutakhir       DateTime     @db.Date
@@ -365,6 +379,7 @@ model tiket {
 
   @@index([status, batas])
   @@index([petugas_id])
+  @@index([permohonan_id])
 }
 
 model pesan_tiket {
@@ -420,6 +435,7 @@ model notifikasi {
   permohonan    permohonan? @relation(fields: [permohonan_id], references: [id])
 
   @@index([status, kirim_setelah])
+  @@index([permohonan_id, dibuat_pada])
 }
 
 model batas_laju {

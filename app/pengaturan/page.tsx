@@ -6,11 +6,11 @@ import { wajibPeran } from "@/lib/sesi";
 export const metadata: Metadata = { title: "Pengaturan" };
 export default async function Pengaturan() {
   await wajibPeran("admin");
-  const [kosong, orang, jam] = await Promise.all([tahunLiburKosong(), db.pengguna.count({ where: { aktif: true } }), barisBerlaku("aturan_jam")]);
+  const [kosong, orang, jam, gagal] = await Promise.all([tahunLiburKosong(), db.pengguna.count({ where: { aktif: true } }), barisBerlaku("aturan_jam"), db.notifikasi.count({ where: { status: "gagal", dibuat_pada: { gte: new Date(Date.now() - 7 * 86_400_000) } } })]);
   const acuan = (jam.nilai as { acuan_jam: string }).acuan_jam;
   const butir = [
     ["/pengaturan/pengguna", "Pengguna", `${orang} akun aktif`],
-    ["/pengaturan/libur", "Hari libur", kosong.length ? `Tahun ${kosong.join(" dan ")} belum diisi` : "Tahun ini dan tahun depan sudah diisi"],
+    ["/pengaturan/libur", "Hari libur", kosong.length ? `Tahun ${kosong.join(" dan ")} belum dinyatakan lengkap` : "Tahun ini dan tahun depan sudah lengkap"],
     ["/pengaturan/jam", "Jam layanan", acuan === "setelah_hasil_lab" ? "Acuan: setelah hasil lab" : "Acuan: sesuai bunyi PMK 194/PMK.04/2016"],
     ["/pengaturan/kolom", "Kolom yang tampil", "Untuk PTSP, importir, dan publik"],
     ["/pengaturan/lainnya", "Masuk, notifikasi, tiket, dan berkas", "Domain email, saluran, target jawaban, batas percobaan, ukuran berkas"],
@@ -19,8 +19,9 @@ export default async function Pengaturan() {
   return (
     <div className="tumpuk sempit">
       <h1>Pengaturan</h1>
-      {kosong.length > 0 && <p className="peringatan">Hari libur tahun {kosong.join(" dan ")} belum diisi. Batas waktu yang melewati tahun itu bisa keliru. Isi sesuai SKB 3 Menteri.</p>}
-      <ul className="daftar">{butir.map(([ke, nama, ket]) => <li key={ke}><Link className="butir" style={{ gridTemplateColumns: "minmax(0, 1fr)" }} href={ke}><strong>{nama}</strong><span className="redup kecil">{ket}</span></Link></li>)}</ul>
+      {kosong.length > 0 && <p className="peringatan">Hari libur tahun {kosong.join(" dan ")} belum dinyatakan lengkap. Batas waktu yang melewati tahun itu bisa keliru. Isi sesuai SKB 3 Menteri.</p>}
+      {gagal > 0 && <p className="peringatan keras">{gagal} notifikasi gagal dikirim dalam 7 hari terakhir. Periksa server email dan sambungan internet server.</p>}
+      <ul className="daftar">{butir.map(([ke, nama, ket]) => <li key={ke}><Link className="butir satu-kolom" href={ke}><strong>{nama}</strong><span className="redup kecil">{ket}</span></Link></li>)}</ul>
     </div>
   );
 }

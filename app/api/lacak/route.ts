@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { alamatIp, bolehMencoba } from "@/lib/batas-laju";
 import { Galat } from "@/lib/galat";
+import { bacaJson } from "@/lib/isi-permintaan";
 import { rapikanKode } from "@/lib/kripto";
 import { lacakPublik } from "@/lib/layanan/tampil";
 import { ambilPengaturan } from "@/lib/pengaturan";
@@ -11,12 +12,13 @@ const skema = z.object({ id_nadine: z.string().trim().min(1, "ID Nadine belum di
 export async function POST(req: Request) {
   try {
     periksaAsal(req);
-    const d = skema.parse(await req.json().catch(() => ({})));
     const atur = await ambilPengaturan("lacak");
-    const boleh =
-      (await bolehMencoba(`lacak-ip:${alamatIp(req.headers)}`, atur.per_ip, atur.jendela_menit)) &&
-      (await bolehMencoba(`lacak-id:${d.id_nadine}`, atur.per_id, atur.jendela_menit));
-    if (!boleh) throw new Galat(`Terlalu banyak percobaan. Coba lagi dalam ${atur.jendela_menit} menit.`, 429);
+    const jaga = async (kunci: string, maks: number) => {
+      if (!(await bolehMencoba(kunci, maks, atur.jendela_menit))) throw new Galat(`Terlalu banyak percobaan. Coba lagi dalam ${atur.jendela_menit} menit.`, 429);
+    };
+    await jaga(`lacak-ip:${alamatIp(req.headers)}`, atur.per_ip);
+    const d = skema.parse(await bacaJson(req, 4096));
+    await jaga(`lacak-id:${d.id_nadine}`, atur.per_id);
     const hasil = await lacakPublik(d.id_nadine, rapikanKode(d.kode));
     // Kalimatnya sama, baik ID maupun kodenya yang salah.
     if (!hasil) throw new Galat("Permohonan tidak ditemukan. Periksa ID Nadine dan kode verifikasi pada email pendaftaran.", 404);

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { TandaTiket } from "@/komponen/tanda";
 import { db } from "@/lib/db";
+import { jumlahUsulanFaq } from "@/lib/layanan/kerja-tu";
 import { lewatTarget, namaTiket, PERAN_TIKET, petugasHariIni, SERTA_TIKET } from "@/lib/layanan/tiket";
 import { ambilPengaturan } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
@@ -11,10 +12,10 @@ export const metadata: Metadata = { title: "Tanya analis" };
 const TERAKHIR = 50;
 export default async function DaftarTiket() {
   const p = await wajibPeran(...PERAN_TIKET);
-  const [tunggu, jawab, piket, kolom] = await Promise.all([
+  const [tunggu, jawab, piket, kolom, usulan] = await Promise.all([
     db.tiket.findMany({ where: { status: "menunggu" }, include: SERTA_TIKET, orderBy: [{ batas: "asc" }, { nomor: "asc" }] }),
     db.tiket.findMany({ where: { status: { not: "menunggu" } }, include: SERTA_TIKET, orderBy: { nomor: "desc" }, take: TERAKHIR }),
-    petugasHariIni(), ambilPengaturan("kolom_tampil"),
+    petugasHariIni(), ambilPengaturan("kolom_tampil"), ["kasi", "kasubdit"].includes(p.peran) ? jumlahUsulanFaq() : 0,
   ]);
   const ptsp = p.peran === "ptsp", tampilNama = !ptsp || kolom.ptsp.analis, h = hariIni();
   // Pelaksana melihat tiketnya sendiri lebih dulu. Kasi melihat yang tanpa petugas atau lewat target.
@@ -40,6 +41,7 @@ export default async function DaftarTiket() {
       {tampilNama && (
         <p>Petugas piket {piket.tanggal === h ? "hari ini" : tglPanjang(piket.tanggal)}: <strong>{piket.petugas?.nama ?? "belum ada, tiket masuk ke Kasi"}</strong>.{!ptsp && <> <Link href="/tiket/piket">{p.peran === "kasi" ? "Atur jadwal piket" : "Lihat jadwal piket"}</Link></>}</p>
       )}
+      {usulan > 0 && <p className="peringatan">{usulan} usulan FAQ menunggu persetujuan Anda. <Link href="/faq/kelola">Buka Kelola FAQ</Link></p>}
       {penjawab && <section className="rapat"><h2>Perlu Anda jawab</h2>{punya.length ? daftar(punya) : <p className="redup">Tidak ada tiket yang menunggu jawaban Anda.</p>}</section>}
       {(!penjawab || lain.length > 0) && <section className="rapat"><h2>{penjawab ? "Dipegang petugas lain" : "Menunggu jawaban"}</h2>{lain.length ? daftar(lain) : <p className="redup">Tidak ada tiket yang menunggu jawaban.</p>}</section>}
       <section className="rapat"><h2>Sudah dijawab</h2>{jawab.length ? daftar(jawab) : <p className="redup">Belum ada tiket yang dijawab.</p>}{jawab.length === TERAKHIR && <p className="redup kecil">Menampilkan {TERAKHIR} tiket terakhir.</p>}</section>

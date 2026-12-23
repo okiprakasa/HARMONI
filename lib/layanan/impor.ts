@@ -5,6 +5,7 @@ import { Galat } from "@/lib/galat";
 import type { PenggunaSesi } from "@/lib/sesi";
 import { STATUS, type Status } from "@/lib/status";
 import { isi, tanggalSah } from "@/lib/waktu";
+import { ukuranBukaZip } from "@/lib/zip";
 import { daftarkan, pindahStatus, transaksi } from "./permohonan";
 import { skemaPermohonan, skemaStatus, type IsianStatus } from "./skema";
 
@@ -50,6 +51,7 @@ export type HasilBaris = { baris: number; id_nadine: string; masalah?: string };
 
 /** Memeriksa atau menyimpan. Setiap baris berdiri sendiri, sehingga baris bermasalah tidak menghentikan yang lain. */
 export async function imporExcel(berkas: Buffer, p: PenggunaSesi, simpan: boolean): Promise<HasilBaris[]> {
+  if (ukuranBukaZip(berkas) > 60 * 1_048_576) throw new Galat("Isi berkas Excel terlalu besar untuk dibuka. Bagi menjadi beberapa berkas.", 413);
   let lembar: unknown[][];
   try {
     lembar = (await readSheet(berkas)) as unknown[][];
@@ -80,7 +82,11 @@ export async function imporExcel(berkas: Buffer, p: PenggunaSesi, simpan: boolea
       if (e instanceof Batal) hasil.push({ baris: nomor, id_nadine: d.id_nadine });
       else if (e instanceof Galat) hasil.push({ baris: nomor, id_nadine: d.id_nadine, masalah: e.message });
       else if (e instanceof z.ZodError) hasil.push({ baris: nomor, id_nadine: d.id_nadine, masalah: [...new Set(e.issues.map((i) => i.message))].join(" ") });
-      else throw e;
+      else {
+        // Baris lain sudah tersimpan sendiri-sendiri, jadi hasilnya tetap dilaporkan.
+        console.error("Baris impor gagal:", e instanceof Error ? e.name : "");
+        hasil.push({ baris: nomor, id_nadine: d.id_nadine, masalah: "Belum bisa disimpan karena gangguan di server. Impor lagi baris ini." });
+      }
     }
   }
   return hasil;

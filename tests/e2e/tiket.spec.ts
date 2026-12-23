@@ -120,9 +120,9 @@ test.describe.serial("tanya analis", () => {
     await masuk(context, "ptsp");
     expect((await kirim(page.request, `/api/tiket/${terkait}/pesan`, { isi: "Satu lagi" })).status()).toBe(200);
     expect((await tiket(terkait)).status).toBe("menunggu");
-    page.on("dialog", (d) => void d.accept());
     await page.goto(`/tiket/${terkait}`);
     await page.getByRole("button", { name: "Tandai selesai" }).click();
+    await page.locator("dialog").getByRole("button", { name: "Tandai selesai" }).click();
     await expect(page.getByText("Tiket sudah selesai.")).toBeVisible();
     expect((await kirim(page.request, `/api/tiket/${terkait}/pesan`, { isi: "Terlambat" })).status()).toBe(409);
   });
