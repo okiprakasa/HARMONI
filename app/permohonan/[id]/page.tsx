@@ -1,0 +1,181 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Bagikan, BatalkanPendaftaran, BuatKode, CatatContoh, TambahRujukan, UnggahDokumen } from "@/komponen/aksi-berkas";
+import { TombolKirim } from "@/komponen/form-dialog";
+import { GarisJejak } from "@/komponen/garis-jejak";
+import { RincianLuar } from "@/komponen/rincian-luar";
+import { PindahStatus, UrungkanStatus } from "@/komponen/status";
+import { kalimatBatas, Tanda } from "@/komponen/tanda";
+import { db } from "@/lib/db";
+import { dekripsi } from "@/lib/kripto";
+import { alasanTertutup, jenisDokumenTerlihat } from "@/lib/layanan/dokumen";
+import { bolehUrungkan, hitungan, langkahUntuk, pegangBerkas, SERTA } from "@/lib/layanan/permohonan";
+import { pelaksanaSeksi } from "@/lib/layanan/seksi";
+import { saringLuar } from "@/lib/layanan/tampil";
+import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
+import { wajibPeran } from "@/lib/sesi";
+import { JENIS_DOKUMEN, KLASBAR, STATUS, sudahSelesai, tampilPos } from "@/lib/status";
+import { hariIni, isi, isiAtauNull, tglPanjang, waktuLokal } from "@/lib/waktu";
+
+export const metadata: Metadata = { title: "Permohonan" };
+
+export default async function Detail({ params }: { params: Promise<{ id: string }> }) {
+  const p = await wajibPeran(...KLASBAR, "ptsp");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const b = await db.permohonan.findUnique({
+    where: { id }, include: { ...SERTA, barang_contoh: true, rujukan: true, asal: { select: { id: true, nomor_pksi: true } }, peninjauan: { where: { dibatalkan_pada: null }, select: { id: true, id_nadine: true } } },
+  });
+  if (!b) notFound();
+  const libur = await ambilLibur();
+  const jenisTerlihat = await jenisDokumenTerlihat(p);
+  const dokumen = jenisTerlihat.length ? await db.dokumen.findMany({ where: { permohonan_id: id, dibatalkan_pada: null, jenis: { in: jenisTerlihat } }, orderBy: { diunggah_pada: "asc" } }) : [];
+
+  const daftarDokumen = dokumen.length > 0 && (
+    <ul className="rapat" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      {dokumen.map((d) => {
+        const tutup = alasanTertutup(d, p);
+        return (
+          <li key={d.id}>
+            {tutup ? <span>{d.nama_berkas}</span> : <a href={`/api/dokumen/${d.id}`}>{d.nama_berkas}</a>}
+            <div className="redup kecil">{JENIS_DOKUMEN[d.jenis]}, {Math.max(1, Math.round(d.ukuran / 1024)).toLocaleString("id-ID")} KB, {waktuLokal(d.diunggah_pada)}</div>
+            {d.status_pindai !== "bersih" && <div className="kecil">{d.status_pindai === "terinfeksi" ? <span className="tanda lewat">Mengandung virus, tidak bisa dibuka</span> : "Sedang dipindai antivirus"}</div>}
+            {d.pemilik_id === p.id && !b.dibatalkan_pada && <TombolKirim alamat={`/api/dokumen/${d.id}/batalkan`} nama="Tarik dokumen" berhasil="Dokumen ditarik." yakin="Tarik dokumen ini? Catatannya tetap tersimpan." />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  if (p.peran === "ptsp") {
+    if (b.dibatalkan_pada) notFound();
+    const luar = saringLuar(b, (await ambilPengaturan("kolom_tampil")).ptsp, libur);
+    return (
+      <div className="tumpuk sempit">
+        <div className="rapat"><h1>{luar.barang ?? `Permohonan ${luar.id_nadine}`}</h1><p className="redup">ID Nadine {luar.id_nadine}. Tahap sekarang: {luar.tahap}.</p></div>
+        <section className="lembar"><h2>Garis jejak</h2><GarisJejak titik={luar.jejak} /><RincianLuar d={luar} /></section>
+        {daftarDokumen && <section className="lembar"><h2>Dokumen</h2>{daftarDokumen}</section>}
+        <BuatKode id={id} />
+      </div>
+    );
+  }
+
+  const h = hitungan(b, libur);
+  const batal = Boolean(b.dibatalkan_pada);
+  const pegang = pegangBerkas(p, b) && !batal;
+  const tu = p.peran === "tu" && !batal;
+  const langkah = batal ? [] : langkahUntuk(p, b);
+  const selesai = sudahSelesai(b.status);
+  const [riwayat, aturan, { maks_mb }, pelaksana, notif] = await Promise.all([
+    db.riwayat_status.findMany({ where: { permohonan_id: id }, orderBy: { urutan: "asc" }, include: { pelaku: { select: { nama: true } } } }),
+    b.versi_aturan_jam ? db.pengaturan.findUnique({ where: { id: b.versi_aturan_jam } }) : null,
+    ambilPengaturan("berkas"),
+    p.peran === "kasi" ? pelaksanaSeksi(p.seksi) : [],
+    db.notifikasi.findMany({ where: { permohonan_id: id, kanal: "email" }, orderBy: { dibuat_pada: "desc" }, take: 5 }),
+  ]);
+  const surat = (r: (typeof riwayat)[number]) => {
+    const d = b.permintaan_data.find((x) => x.riwayat_id === r.id), u = b.uji_lab.find((x) => x.riwayat_id === r.id), s = b.uji_lab.find((x) => x.riwayat_selesai_id === r.id);
+    if (d) return `Surat nomor ${d.nomor}, batas pemohon ${tglPanjang(isi(d.batas))}.`;
+    if (u) return `ND nomor ${u.nomor_nd}${u.nomor_ceisa ? `, permohonan CEISA ${u.nomor_ceisa}` : ""}.`;
+    if (s) return `SHPIB nomor ${s.nomor_shpib}.`;
+    if (b.permintaan_data.some((x) => x.riwayat_selesai_id === r.id)) return "Data tambahan diterima lengkap.";
+    if (r.status === "terbit") return `PKSI nomor ${b.nomor_pksi}, pos tarif ${tampilPos(b.pos_tetap)}.`;
+    if (r.status === "ditolak") return `Surat nomor ${b.nomor_tolak}. ${b.alasan_tolak}`;
+    return "";
+  };
+  const dibatalkan = riwayat.filter((r) => r.dibatalkan_pada);
+  const jenisUnggah = Object.entries(JENIS_DOKUMEN).filter(([k]) => !tu || ["permohonan", "lampiran"].includes(k));
+  const ya = (x: boolean) => (x ? "Ya" : "Tidak");
+  const pokok: [string, React.ReactNode][] = [
+    ["Perusahaan", b.importir.nama], ["Alamat", b.importir.alamat], ["Telepon", b.importir.telepon], ["Email", b.importir.email],
+    ["NPWP", b.importir.npwp && dekripsi(b.importir.npwp)], ["Nomor identitas", b.importir.nomor_identitas], ["Nomor surat", b.nomor_surat],
+    ["Tanggal surat", b.tanggal_surat && tglPanjang(isi(b.tanggal_surat))], ["Diterima", tglPanjang(isi(b.tanggal_diterima))], ["Lengkap", tglPanjang(isi(b.tanggal_lengkap))],
+    ["Merek dan tipe", b.merek], ["Data pendukung", b.data_pendukung], ["Pelabuhan pemasukan", b.pelabuhan], ["Penjelasan barang", b.uraian], ["Pendapat pos tarif", tampilPos(b.pos_pendapat)],
+    ["Sedang diajukan PIB", ya(b.sedang_pib)], ["Sedang keberatan atau banding", ya(b.sedang_keberatan)],
+    ["Pos tarif penetapan", tampilPos(b.pos_tetap)], ["Pelaksana", b.pelaksana?.nama ?? "Belum dibagikan"], ["Seksi", b.seksi],
+    ["Meninjau PKSI", b.asal && <Link href={`/permohonan/${b.asal.id}`}>{b.asal.nomor_pksi}</Link>],
+    ["Peninjauan", b.peninjauan.length > 0 && b.peninjauan.map((x) => <Link key={x.id} href={`/permohonan/${x.id}`}>{x.id_nadine}</Link>)],
+  ];
+
+  return (
+    <div className="tumpuk">
+      <div className="rapat">
+        <h1>{b.nama_barang}</h1>
+        <p className="redup">ID Nadine {b.id_nadine}, {b.importir.nama}{b.jenis === "peninjauan" ? ", peninjauan" : ""}</p>
+        {batal ? <p className="peringatan keras">Pendaftaran dibatalkan pada {waktuLokal(b.dibatalkan_pada!)}. Alasan: {b.alasan_batal}</p> : <p className="baris"><strong>{STATUS[b.status].nama}</strong><Tanda h={h} selesai={selesai} /></p>}
+      </div>
+      {!batal && (langkah.length > 0 || (pegang && p.peran === "kasi" && !selesai)) && (
+        <div className="baris">
+          <PindahStatus id={id} status={b.status} langkah={langkah} hariIni={hariIni()} utama />
+          {pegang && p.peran === "kasi" && !selesai && <Bagikan id={id} pelaksana={pelaksana} kini={b.pelaksana_id} />}
+        </div>
+      )}
+      <section className="lembar">
+        <h2>Hari kerja</h2>
+        <div className="tiga">
+          <div><span>Menurut acuan yang berlaku</span><b>{h.hari} hari</b><span className="redup kecil">{kalimatBatas(h)}. {h.berhenti ? "" : `Dihitung setelah ${tglPanjang(h.mulai)}.`}</span></div>
+          <div><span>Sejak permohonan lengkap</span><b>{h.total} hari</b><span className="redup kecil">Dihitung setelah {tglPanjang(isi(b.tanggal_lengkap))}.</span></div>
+          <div><span>Di laboratorium</span><b>{h.lab} hari</b><span className="redup kecil">{b.uji_lab.length ? "Dari tanggal ND sampai tanggal SHPIB." : "Tidak diuji lab."}</span></div>
+        </div>
+        <p className="redup kecil" style={{ marginTop: 14 }}>Acuan: {h.acuan === "setelah_hasil_lab" ? "setelah hasil lab" : "sesuai bunyi PMK 194/PMK.04/2016 Pasal 5 ayat (1)"}. Dasar: {aturan?.dasar_tertulis ?? "tidak tercatat."} Hanya untuk internal.</p>
+      </section>
+      <div className="dua">
+        <div className="tumpuk">
+          <section className="lembar">
+            <h2>Garis jejak</h2>
+            <GarisJejak titik={riwayat.filter((r) => !r.dibatalkan_pada).map((r) => ({
+              tanggal: isi(r.tanggal_kejadian), judul: STATUS[r.status].nama, keterangan: surat(r), catatan: r.catatan ?? undefined, pelaku: `${r.pelaku?.nama ?? "Sistem"}, dicatat ${waktuLokal(r.dicatat_pada)}`,
+            }))} />
+            {!batal && bolehUrungkan(p, b) && <div style={{ marginTop: 12 }}><UrungkanStatus id={id} status={b.status} nama={STATUS[b.status].nama} /></div>}
+            {dibatalkan.length > 0 && (
+              <details className="tanya" style={{ marginTop: 12 }}>
+                <summary>Status yang pernah diurungkan ({dibatalkan.length})</summary>
+                <ul className="kecil">{dibatalkan.map((r) => <li key={r.id}>{STATUS[r.status].nama}, {tglPanjang(isi(r.tanggal_kejadian))}. Diurungkan {r.dibatalkan_oleh} pada {waktuLokal(r.dibatalkan_pada!)}.</li>)}</ul>
+              </details>
+            )}
+          </section>
+          <section className="lembar tumpuk">
+            <h2 style={{ margin: 0 }}>Dokumen</h2>
+            {daftarDokumen || <p className="redup">Belum ada dokumen.</p>}
+            {(tu || pegang) && <div><UnggahDokumen id={id} jenis={jenisUnggah} maks={maks_mb} /></div>}
+          </section>
+        </div>
+        <div className="tumpuk">
+          <section className="lembar">
+            <h2>Data pokok</h2>
+            <dl className="data">{pokok.filter(([, v]) => v).map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+            {tu && <div className="baris" style={{ marginTop: 12 }}><Link className="tombol polos" href={`/permohonan/${id}/perbaiki`}>Perbaiki data</Link><BatalkanPendaftaran id={id} /></div>}
+          </section>
+          <section className="lembar">
+            <h2>Barang contoh</h2>
+            <dl className="data">
+              <dt>Disertakan</dt><dd>{b.ada_contoh ? "Ada" : "Tidak ada"}</dd>
+              {b.ada_contoh && <><dt>Diminta kembali</dt><dd>{ya(b.contoh_diminta)}</dd></>}
+              {b.barang_contoh && <><dt>Diterima</dt><dd>{tglPanjang(isi(b.barang_contoh.tanggal_terima))}, {b.barang_contoh.jumlah}</dd></>}
+              {h.batasAmbil && <><dt>Batas ambil</dt><dd>{tglPanjang(h.batasAmbil)}</dd></>}
+              {b.barang_contoh?.tanggal_diambil && <><dt>Diambil</dt><dd>{tglPanjang(isi(b.barang_contoh.tanggal_diambil))}</dd></>}
+            </dl>
+            {tu && <div style={{ marginTop: 12 }}><CatatContoh id={id} hariIni={hariIni()} awal={{ contoh_diminta: b.contoh_diminta, tanggal_terima: isiAtauNull(b.barang_contoh?.tanggal_terima) ?? undefined, jumlah: b.barang_contoh?.jumlah, tanggal_diambil: isiAtauNull(b.barang_contoh?.tanggal_diambil) }} /></div>}
+          </section>
+          {(b.rujukan.length > 0 || tu || pegang) && (
+            <section className="lembar">
+              <h2>ID Nadine naskah lain</h2>
+              {b.rujukan.length > 0 && <dl className="data">{b.rujukan.map((r) => <div key={r.id} style={{ display: "contents" }}><dt>{r.keterangan}</dt><dd>{r.id_nadine}</dd></div>)}</dl>}
+              {(tu || pegang) && <TambahRujukan id={id} />}
+            </section>
+          )}
+          {notif.length > 0 && (
+            <section className="lembar">
+              <h2>Email ke pemohon</h2>
+              <ul className="rapat kecil" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                {notif.map((n) => <li key={n.id}>{n.judul}<div className="redup">{{ antre: n.galat ? `Belum terkirim, dicoba lagi (${n.percobaan} kali)` : "Menunggu dikirim", terkirim: `Terkirim ${n.dikirim_pada ? waktuLokal(n.dikirim_pada) : ""}`, gagal: "Gagal dikirim setelah beberapa kali dicoba", batal: "Tidak jadi dikirim" }[n.status]}</div></li>)}
+              </ul>
+            </section>
+          )}
+          {tu && <BuatKode id={id} />}
+        </div>
+      </div>
+    </div>
+  );
+}

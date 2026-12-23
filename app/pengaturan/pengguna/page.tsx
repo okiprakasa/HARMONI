@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { FormPengguna } from "@/komponen/form-admin";
+import { db } from "@/lib/db";
+import { daftarSeksi } from "@/lib/layanan/seksi";
+import { wajibPeran } from "@/lib/sesi";
+import { NAMA_PERAN } from "@/lib/status";
+export const metadata: Metadata = { title: "Pengguna" };
+export default async function Pengguna() {
+  await wajibPeran("admin");
+  const [orang, seksi] = await Promise.all([db.pengguna.findMany({ orderBy: [{ aktif: "desc" }, { nama: "asc" }] }), daftarSeksi()]);
+  const peran = Object.entries(NAMA_PERAN);
+  return (
+    <div className="tumpuk">
+      <div className="baris antara"><h1>Pengguna</h1><FormPengguna peran={peran} seksi={seksi} /></div>
+      <section className="lembar">
+        <table className="lipat">
+          <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Seksi</th><th>Akun</th><th><span className="sr">Tindakan</span></th></tr></thead>
+          <tbody>{orang.map((o) => <tr key={o.id}><td data-nama="Nama">{o.nama}</td><td data-nama="Email">{o.email}</td><td data-nama="Peran">{NAMA_PERAN[o.peran]}</td><td data-nama="Seksi">{o.seksi ?? ""}</td><td data-nama="Akun">{o.aktif ? "Aktif" : "Tidak aktif"}</td><td data-nama="Tindakan"><FormPengguna awal={{ id: o.id, nama: o.nama, email: o.email, peran: o.peran, seksi: o.seksi, aktif: o.aktif }} peran={peran} seksi={seksi} /></td></tr>)}</tbody>
+        </table>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,15 @@
+**
+!app
+!komponen
+!lib
+!prisma
+!public
+!scripts
+!instrumentation.ts
+!proxy.ts
+!next.config.ts
+!prisma.config.ts
+!tsconfig.json
+!package.json
+!package-lock.json
+lib/generated

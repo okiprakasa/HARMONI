@@ -1,0 +1,14 @@
+/Acuan/
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+/penyimpanan/
+/test-results/
+/playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+/lib/generated/
+/.uji/

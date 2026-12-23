@@ -1,0 +1,341 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Peran {
+  tu
+  pelaksana
+  kasi
+  kasubdit
+  direktur
+  ptsp
+  admin
+}
+
+enum StatusPermohonan {
+  terdaftar
+  dalam_disposisi
+  diterima_pelaksana
+  pemeriksaan_awal
+  permintaan_data
+  uji_lab
+  hasil_lab
+  penyusunan_kajian
+  reviu
+  persetujuan_direktur
+  terbit
+  ditolak
+}
+
+enum JenisPermohonan {
+  baru
+  peninjauan
+}
+
+enum StatusFaq {
+  draf
+  menunggu
+  tayang
+}
+
+enum StatusPindai {
+  menunggu
+  bersih
+  terinfeksi
+}
+
+enum StatusKirim {
+  antre
+  terkirim
+  gagal
+  batal
+}
+
+model pengguna {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  nama        String
+  email       String   @unique
+  peran       Peran
+  seksi       String?
+  aktif       Boolean  @default(true)
+  dibuat_pada DateTime @default(now()) @db.Timestamptz
+
+  sesi        sesi[]
+  berkas      permohonan[]       @relation("pelaksana")
+  riwayat     riwayat_status[]
+  langganan   langganan_push[]
+  notifikasi  notifikasi[]
+}
+
+model otp {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  email       String
+  kode_hash   String
+  kedaluwarsa DateTime  @db.Timestamptz
+  percobaan   Int       @default(0)
+  dipakai     DateTime? @db.Timestamptz
+  dibuat_pada DateTime  @default(now()) @db.Timestamptz
+
+  @@index([email, dibuat_pada])
+}
+
+model sesi {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  token_hash  String   @unique
+  pengguna_id String   @db.Uuid
+  kedaluwarsa DateTime @db.Timestamptz
+  dibuat_pada DateTime @default(now()) @db.Timestamptz
+  pengguna    pengguna @relation(fields: [pengguna_id], references: [id])
+}
+
+model importir {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  nama            String
+  npwp            String? // terenkripsi AES-256-GCM
+  nomor_identitas String?
+  alamat          String?
+  telepon         String?
+  email           String?
+  dibuat_pada     DateTime     @default(now()) @db.Timestamptz
+  permohonan      permohonan[]
+
+  @@index([nama])
+}
+
+// id_nadine unik di antara permohonan yang tidak dibatalkan. Indeksnya ditulis di migrasi SQL.
+model permohonan {
+  id                  String           @id @default(uuid(7)) @db.Uuid
+  id_nadine           String
+  kode_verifikasi     String // hash
+  jenis               JenisPermohonan  @default(baru)
+  asal_id             String?          @db.Uuid
+  importir_id         String           @db.Uuid
+  nama_barang         String
+  merek               String?
+  data_pendukung      String?
+  uraian              String?
+  ada_contoh          Boolean          @default(false)
+  contoh_diminta      Boolean          @default(false)
+  pelabuhan           String?
+  pos_pendapat        String?
+  sedang_pib          Boolean          @default(false)
+  sedang_keberatan    Boolean          @default(false)
+  nomor_surat         String?
+  tanggal_surat       DateTime?        @db.Date
+  tanggal_diterima    DateTime         @db.Date
+  tanggal_lengkap     DateTime         @db.Date
+  seksi               String?
+  pelaksana_id        String?          @db.Uuid
+  status              StatusPermohonan @default(terdaftar)
+  nomor_pksi          String?
+  tanggal_pksi        DateTime?        @db.Date
+  pos_tetap           String?
+  nomor_tolak         String?
+  tanggal_tolak       DateTime?        @db.Date
+  alasan_tolak        String?
+  versi_aturan_jam    String?          @db.Uuid
+  aturan_jam          Json // salinan aturan yang berlaku saat permohonan diterima
+  dibatalkan_pada     DateTime?        @db.Timestamptz
+  alasan_batal        String?
+  dibuat_pada         DateTime         @default(now()) @db.Timestamptz
+
+  importir        importir          @relation(fields: [importir_id], references: [id])
+  pelaksana       pengguna?         @relation("pelaksana", fields: [pelaksana_id], references: [id])
+  asal            permohonan?       @relation("peninjauan", fields: [asal_id], references: [id])
+  peninjauan      permohonan[]      @relation("peninjauan")
+  riwayat         riwayat_status[]
+  permintaan_data permintaan_data[]
+  uji_lab         uji_lab[]
+  barang_contoh   barang_contoh?
+  dokumen         dokumen[]
+  rujukan         rujukan_nadine[]
+  notifikasi      notifikasi[]
+
+  @@index([id_nadine])
+  @@index([status])
+  @@index([pelaksana_id])
+}
+
+model riwayat_status {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  urutan           Int              @default(autoincrement())
+  permohonan_id    String           @db.Uuid
+  status           StatusPermohonan
+  tahap_luar       String
+  tanggal_kejadian DateTime         @db.Date
+  dicatat_pada     DateTime         @default(now()) @db.Timestamptz
+  pelaku_id        String?          @db.Uuid
+  catatan          String?
+  dibatalkan_pada  DateTime?        @db.Timestamptz
+  dibatalkan_oleh  String?
+  permohonan       permohonan       @relation(fields: [permohonan_id], references: [id])
+  pelaku           pengguna?        @relation(fields: [pelaku_id], references: [id])
+
+  @@index([permohonan_id, urutan])
+}
+
+model permintaan_data {
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  permohonan_id      String     @db.Uuid
+  riwayat_id         String     @db.Uuid
+  riwayat_selesai_id String?    @db.Uuid
+  nomor              String
+  tanggal            DateTime   @db.Date
+  batas              DateTime   @db.Date
+  tanggal_lengkap    DateTime?  @db.Date
+  dibatalkan_pada    DateTime?  @db.Timestamptz
+  permohonan         permohonan @relation(fields: [permohonan_id], references: [id])
+
+  @@index([permohonan_id])
+}
+
+model uji_lab {
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  permohonan_id      String     @db.Uuid
+  riwayat_id         String     @db.Uuid
+  riwayat_selesai_id String?    @db.Uuid
+  nomor_nd           String
+  tanggal_nd         DateTime   @db.Date
+  nomor_ceisa        String?
+  nomor_shpib        String?
+  tanggal_shpib      DateTime?  @db.Date
+  dibatalkan_pada    DateTime?  @db.Timestamptz
+  permohonan         permohonan @relation(fields: [permohonan_id], references: [id])
+
+  @@index([permohonan_id])
+}
+
+model barang_contoh {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  permohonan_id   String     @unique @db.Uuid
+  tanggal_terima  DateTime   @db.Date
+  jumlah          String
+  tanggal_diambil DateTime?  @db.Date
+  permohonan      permohonan @relation(fields: [permohonan_id], references: [id])
+}
+
+model rujukan_nadine {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  permohonan_id String     @db.Uuid
+  id_nadine     String
+  keterangan    String
+  permohonan    permohonan @relation(fields: [permohonan_id], references: [id])
+
+  @@unique([permohonan_id, id_nadine])
+  @@index([id_nadine])
+}
+
+model dokumen {
+  id                String       @id @default(uuid(7)) @db.Uuid
+  permohonan_id     String       @db.Uuid
+  jenis             String
+  nama_berkas       String
+  tipe              String
+  ukuran            Int
+  hash              String
+  kunci_simpan      String       @unique
+  pemilik_id        String       @db.Uuid
+  status_pindai     StatusPindai @default(menunggu)
+  dicatat_di_nadine Boolean      @default(true)
+  diunggah_pada     DateTime     @default(now()) @db.Timestamptz
+  dibatalkan_pada   DateTime?    @db.Timestamptz
+  permohonan        permohonan   @relation(fields: [permohonan_id], references: [id])
+
+  @@index([permohonan_id])
+}
+
+model hari_libur {
+  tanggal    DateTime @id @db.Date
+  keterangan String
+  jenis      String // nasional atau cuti_bersama
+}
+
+model pengaturan {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  urutan         Int      @default(autoincrement())
+  kunci          String
+  nilai          Json
+  berlaku_mulai  DateTime @db.Date
+  dasar_tertulis String
+  pelaku_id      String?  @db.Uuid
+  dicatat_pada   DateTime @default(now()) @db.Timestamptz
+
+  @@index([kunci, berlaku_mulai])
+}
+
+model faq {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  urutan         Int       @default(autoincrement())
+  topik          String
+  pertanyaan     String
+  jawaban        String
+  dasar          String
+  status         StatusFaq @default(draf)
+  usulan         Json? // perubahan pada FAQ tayang yang menunggu persetujuan
+  catatan        String? // hanya untuk pegawai Klasbar
+  diusulkan_oleh String?   @db.Uuid
+  disetujui_oleh String?   @db.Uuid
+  mutakhir       DateTime  @db.Date
+  diarsipkan     DateTime? @db.Timestamptz
+}
+
+model langganan_push {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  pengguna_id String   @db.Uuid
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  dibuat_pada DateTime @default(now()) @db.Timestamptz
+  pengguna    pengguna @relation(fields: [pengguna_id], references: [id])
+}
+
+model notifikasi {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  kanal         String // push atau email
+  pengguna_id   String?     @db.Uuid
+  email         String?
+  permohonan_id String?     @db.Uuid
+  riwayat_id    String?     @db.Uuid
+  judul         String
+  isi           String? // terenkripsi, dikosongkan setelah terkirim
+  tautan        String?
+  status        StatusKirim @default(antre)
+  percobaan     Int         @default(0)
+  galat         String?
+  kunci_unik    String?     @unique
+  kirim_setelah DateTime    @default(now()) @db.Timestamptz
+  dibuat_pada   DateTime    @default(now()) @db.Timestamptz
+  dikirim_pada  DateTime?   @db.Timestamptz
+  pengguna      pengguna?   @relation(fields: [pengguna_id], references: [id])
+  permohonan    permohonan? @relation(fields: [permohonan_id], references: [id])
+
+  @@index([status, kirim_setelah])
+}
+
+model batas_laju {
+  id    String   @id @default(uuid(7)) @db.Uuid
+  kunci String
+  waktu DateTime @default(now()) @db.Timestamptz
+
+  @@index([kunci, waktu])
+}
+
+model log_audit {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  pelaku_id String?  @db.Uuid
+  pelaku    String
+  tindakan  String
+  objek     String
+  objek_id  String?
+  sebelum   Json?
+  sesudah   Json?
+  waktu     DateTime @default(now()) @db.Timestamptz
+
+  @@index([waktu])
+  @@index([objek_id])
+}
