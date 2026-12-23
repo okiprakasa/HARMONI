@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { berkasId, daftar, db, idBaru, kirim, masuk, surat } from "./bantu";
+import { berkasId, daftar, db, idBaru, kirim, masuk, surat, suratLama } from "./bantu";
 
 test("masuk dengan OTP, dan email tak terdaftar mendapat jawaban yang sama", async ({ page, request }) => {
+  const lama = await suratLama("direktur@contoh.go.id");
   await page.goto("/masuk");
   await page.getByLabel("Email dinas").fill("direktur@contoh.go.id");
   await page.getByRole("button", { name: "Kirim kode masuk" }).click();
   await expect(page.getByText("kode 6 angka sudah dikirim")).toBeVisible();
-  const kode = /Kode masuk Anda: (\d{6})/.exec(await surat("direktur@contoh.go.id", /Kode masuk Anda/))![1]!;
+  const kode = /Kode masuk Anda: (\d{6})/.exec(await surat("direktur@contoh.go.id", /Kode masuk Anda/, lama))![1]!;
   await page.getByLabel("Kode masuk").fill(kode === "000000" ? "111111" : "000000");
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(page.getByText("Kode salah atau sudah kedaluwarsa")).toBeVisible();
@@ -19,8 +20,9 @@ test("masuk dengan OTP, dan email tak terdaftar mendapat jawaban yang sama", asy
 });
 
 test("OTP terkunci setelah lima tebakan salah", async ({ request }) => {
+  const lama = await suratLama("kasi2@contoh.go.id");
   await kirim(request, "/api/masuk/mulai", { email: "kasi2@contoh.go.id" });
-  const kode = /Kode masuk Anda: (\d{6})/.exec(await surat("kasi2@contoh.go.id", /Kode masuk Anda/))![1]!;
+  const kode = /Kode masuk Anda: (\d{6})/.exec(await surat("kasi2@contoh.go.id", /Kode masuk Anda/, lama))![1]!;
   for (let i = 0; i < 5; i++) expect((await kirim(request, "/api/masuk/selesai", { email: "kasi2@contoh.go.id", kode: String((Number(kode) + 1 + i) % 1_000_000).padStart(6, "0") })).status()).toBe(401);
   expect((await kirim(request, "/api/masuk/selesai", { email: "kasi2@contoh.go.id", kode })).status()).toBe(401);
 });
@@ -151,7 +153,10 @@ test("Lampiran A: angka kasus 1, 2, dan 3 tampil di detail", async ({ page, cont
 test("kasus 3: pelaksana diberi tahu sekali pada 4 September dan status tidak berubah", async () => {
   const { periksaBatas } = await import("@/lib/pekerjaan");
   const id = await berkasId("90001236");
-  const kunci = { startsWith: "data-lewat:2026-09-03:" };
+  // Hanya berkas ini, karena uji lain yang berjalan bersamaan bisa punya batas yang sama.
+  const kunci = `data-lewat:2026-09-03:${id}`;
+  // Tunggu pemeriksaan harian saat server menyala, supaya tidak menyela uji ini.
+  await expect.poll(() => db.notifikasi.count({ where: { kunci_unik: kunci } })).toBe(1);
   await db.notifikasi.deleteMany({ where: { kunci_unik: kunci } });
   await periksaBatas("2026-09-03");
   expect(await db.notifikasi.count({ where: { kunci_unik: kunci } })).toBe(0);

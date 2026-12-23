@@ -20,11 +20,15 @@ export const kirim = (r: APIRequestContext, alamat: string, data: unknown = {}, 
 export const idBaru = () => `8${String(Date.now()).slice(-7)}${Math.floor(Math.random() * 900 + 100)}`;
 export const berkasId = async (id_nadine: string) => (await db.permohonan.findFirstOrThrow({ where: { id_nadine, dibatalkan_pada: null } })).id;
 
-export async function surat(ke: string, pola: RegExp): Promise<string> {
+const kotak = async (ke: string): Promise<{ ID: string }[]> =>
+  (await (await fetch(`http://localhost:8025/api/v1/search?query=${encodeURIComponent(`to:"${ke}"`)}`)).json()).messages ?? [];
+/** Surat yang sudah ada sebelum uji. Kotak email uji tidak dikosongkan antarputaran. */
+export const suratLama = async (ke: string) => new Set((await kotak(ke)).map((m) => m.ID));
+
+export async function surat(ke: string, pola: RegExp, lama = new Set<string>()): Promise<string> {
   let isi = "";
   await expect.poll(async () => {
-    const r = await (await fetch(`http://localhost:8025/api/v1/search?query=${encodeURIComponent(`to:"${ke}"`)}`)).json();
-    for (const m of r.messages ?? []) {
+    for (const m of (await kotak(ke)).filter((x) => !lama.has(x.ID))) {
       const s = await (await fetch(`http://localhost:8025/api/v1/message/${m.ID}`)).json();
       if (pola.test(s.Text)) { isi = s.Text; return true; }
     }

@@ -1,16 +1,10 @@
 // Membuat berkas .env berisi kunci acak. Berkas yang sudah ada tidak ditimpa.
 import { randomBytes } from "node:crypto";
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import * as webpush from "web-push";
 
-if (existsSync(".env")) {
-  console.log("Berkas .env sudah ada, tidak diubah.");
-  process.exit(0);
-}
 const vapid = webpush.generateVAPIDKeys();
-writeFileSync(
-  ".env",
-  `DATABASE_URL=postgresql://harmoni:harmoni@localhost:5432/harmoni
+const isi = `DATABASE_URL=postgresql://harmoni:harmoni@localhost:5432/harmoni
 APP_URL=http://localhost:3000
 # Kunci untuk mengenkripsi NPWP dan membuat hash kode. Bila hilang, NPWP tidak bisa dibaca lagi.
 KUNCI_RAHASIA=${randomBytes(32).toString("base64")}
@@ -27,7 +21,11 @@ CLAMAV_PORT=3310
 FOLDER_BERKAS=./penyimpanan
 # Pita peringatan "hanya data fiktif". Kosongkan hanya setelah aplikasi berada di server resmi.
 MODE_PROTOTIPE=ya
-`,
-  { mode: 0o600 },
-);
-console.log("Berkas .env dibuat.");
+`;
+try {
+  writeFileSync(".env", isi, { mode: 0o600, flag: "wx" });
+  console.log("Berkas .env dibuat.");
+} catch (e) {
+  if (e.code !== "EEXIST") throw e;
+  console.log("Berkas .env sudah ada, tidak diubah.");
+}
