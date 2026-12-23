@@ -7,10 +7,27 @@ import { kirim } from "./kirim";
 type Keadaan = "memeriksa" | "tidak_bisa" | "ios" | "ditolak" | "mati" | "hidup";
 const keByte = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
+/** Layanan push di HP sering gagal sesaat, jadi dicoba tiga kali sebelum menyerah. */
+async function langganan(r: ServiceWorkerRegistration, kunci: string): Promise<PushSubscription> {
+  let sebab = "";
+  for (const jeda of [0, 1500, 4000]) {
+    await new Promise((s) => setTimeout(s, jeda));
+    try {
+      return await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keByte(kunci) });
+    } catch (e) {
+      sebab = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+      // Sisa pendaftaran dengan kunci lama menghalangi pendaftaran baru.
+      await (await r.pushManager.getSubscription().catch(() => null))?.unsubscribe().catch(() => {});
+    }
+  }
+  throw new Error(sebab);
+}
+
 export function NotifikasiHp({ kunci }: { kunci: string }) {
   const kabar = useKabar();
   const [k, setK] = useState<Keadaan>("memeriksa");
   const [sibuk, setSibuk] = useState(false);
+  const [sebab, setSebab] = useState("");
   useEffect(() => {
     void (async () => {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
@@ -29,7 +46,8 @@ export function NotifikasiHp({ kunci }: { kunci: string }) {
   const nyalakan = () => kerjakan(async () => {
     if ((await Notification.requestPermission()) !== "granted") { setK(Notification.permission === "denied" ? "ditolak" : "mati"); return "Izin notifikasi belum diberikan."; }
     const r = await navigator.serviceWorker.ready;
-    const l = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keByte(kunci) }).catch(() => { throw new Error("Peramban tidak bisa menghubungi layanan notifikasi. Periksa sambungan internet."); });
+    setSebab("");
+    const l = await langganan(r, kunci).catch((e: Error) => { setSebab(e.message); throw new Error("Notifikasi belum aktif. Ikuti langkah di layar, lalu coba lagi."); });
     const j = await kirim("/api/push", l.toJSON());
     if (!j.ok) { await l.unsubscribe(); throw new Error(j.galat); }
     setK("hidup");
@@ -49,7 +67,16 @@ export function NotifikasiHp({ kunci }: { kunci: string }) {
       {k === "tidak_bisa" && <p>Peramban ini tidak mendukung notifikasi, atau HARMONI tidak dibuka lewat HTTPS.</p>}
       {k === "ios" && <p>Di iPhone, notifikasi membutuhkan iOS 16.4 ke atas dan HARMONI harus ditambahkan ke Layar Utama. <Link href="/panduan">Lihat caranya</Link>.</p>}
       {k === "ditolak" && <p>Notifikasi diblokir di pengaturan peramban. Izinkan untuk situs ini, lalu muat ulang halaman.</p>}
-      {k === "mati" && <><p>Anda akan diberi tahu saat ada berkas baru, status berubah, atau batas waktu mendekat. Isinya hanya kalimat umum.</p><div><button className="tombol utama" type="button" disabled={sibuk} onClick={nyalakan}>Aktifkan notifikasi</button></div></>}
+      {k === "mati" && <><p>Anda akan diberi tahu saat ada berkas baru, status berubah, atau batas waktu mendekat. Isinya hanya kalimat umum.</p><div><button className="tombol utama" type="button" disabled={sibuk} onClick={nyalakan}>{sibuk ? "Mengaktifkan" : "Aktifkan notifikasi"}</button></div>
+        {sebab && <div className="peringatan rapat" data-uji="sebab">
+          <p>Layanan notifikasi di perangkat ini belum menjawab. Coba berurutan:</p>
+          <ol>
+            <li>Matikan VPN, DNS pribadi, atau pemblokir iklan, lalu ganti antara data seluler dan Wi-Fi.</li>
+            <li>Di Android, perbarui Chrome dan Layanan Google Play.</li>
+            <li>Mulai ulang HP, buka HARMONI, lalu ketuk Aktifkan notifikasi lagi.</li>
+          </ol>
+          <p className="kecil">Keterangan untuk admin: {sebab}</p>
+        </div>}</>}
       {k === "hidup" && <><p>Notifikasi aktif.</p><div className="baris"><button className="tombol" type="button" disabled={sibuk} onClick={coba}>Kirim notifikasi percobaan</button><button className="tombol polos" type="button" disabled={sibuk} onClick={matikan}>Matikan</button></div></>}
     </section>
   );

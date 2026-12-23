@@ -117,6 +117,31 @@ test.describe.serial("pengaturan", () => {
   });
 });
 
+test("notifikasi mencoba ulang saat layanan push gagal sesaat, lalu menjelaskan sebabnya", async ({ page, context }) => {
+  await masuk(context, "pelaksana3");
+  await page.addInitScript(() => {
+    // Peramban tanpa layar selalu menolak izin, jadi izinnya ditiru.
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    Notification.requestPermission = async () => "granted";
+    const w = window as unknown as { coba: number; pulih: boolean };
+    w.coba = 0;
+    PushManager.prototype.getSubscription = async () => null;
+    PushManager.prototype.subscribe = async () => {
+      w.coba++;
+      if (!w.pulih) throw new DOMException("Registration failed - push service error", "AbortError");
+      return { toJSON: () => ({ endpoint: "https://fcm.googleapis.com/uji-ulang", keys: { p256dh: "x", auth: "x" } }), unsubscribe: async () => true } as unknown as PushSubscription;
+    };
+  });
+  await page.goto("/akun");
+  const tombol = page.getByRole("button", { name: "Aktifkan notifikasi" });
+  await tombol.click();
+  await expect(page.locator('[data-uji="sebab"]')).toContainText("AbortError: Registration failed - push service error");
+  expect(await page.evaluate(() => (window as unknown as { coba: number }).coba)).toBe(3);
+  await page.evaluate(() => { (window as unknown as { pulih: boolean }).pulih = true; });
+  await tombol.click();
+  await expect(page.getByText("Notifikasi aktif di perangkat ini.")).toBeVisible();
+});
+
 test("alamat push di luar layanan resmi ditolak", async ({ page, context }) => {
   await masuk(context, "pelaksana1");
   const keys = { p256dh: "x", auth: "y" };
