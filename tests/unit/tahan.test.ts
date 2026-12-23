@@ -54,7 +54,7 @@ it("lembar kerja dibaca bersama angka dan persentasenya", () => {
 });
 
 it("teks dirapikan tanpa menghilangkan baris dan kolom", () => {
-  expect(rapi("Nama barang\t :\t Krimer  \r\n\r\n\r\n\r\nPos      1901\0")).toBe("Nama barang\t:\tKrimer\n\nPos  1901".replace("\t:\t", "\t:\t"));
+  expect(rapi("Nama barang\t :\t Krimer  \r\n\r\n\r\n\r\nPos      1901\0")).toBe("Nama barang\t:\tKrimer\n\nPos  1901");
 });
 
 it("ukuran gambar dibaca dari kepalanya", () => {
