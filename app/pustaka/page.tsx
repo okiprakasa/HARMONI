@@ -19,15 +19,16 @@ export default async function Pustaka() {
   return (
     <div className="tumpuk">
       <TabCari kini="/pustaka" />
-      <div className="baris antara"><h1>Pustaka</h1>{tulis && <div className="baris"><Link className="tombol utama" href="/pustaka/arsip">Unggah arsip</Link><Link className="tombol" href="/pustaka/baru">Tulis lembar kajian</Link></div>}</div>
+      <h1 className="sr">Pustaka</h1>
       <KotakPustaka awal={awal} jenis={JENIS_RUJUKAN}>
+        {tulis && <div className="baris"><Link className="tombol" href="/pustaka/arsip">Unggah arsip</Link><Link className="tombol" href="/pustaka/baru">Tulis lembar kajian</Link></div>}
         <ul className="baris tautan">
           {periksa > 0 && <li><Link href="/pustaka/arsip">{periksa} lembar perlu diperiksa</Link></li>}
           {tunggu > 0 && <li><Link href="/pustaka/ringkasan">{tunggu} ringkasan menunggu persetujuan</Link></li>}
           <li><Link href="/pustaka/rujukan">Rujukan dan catatan</Link></li>
           {tulis && <li><Link href="/pustaka/padanan">Padanan istilah</Link></li>}
           <li><Link href="/pustaka/ringkasan">Ringkasan untuk PTSP</Link></li>
-          {p.peran === "kasi" && <li><Link href="/pustaka/tinjau">Tandai banyak kajian</Link></li>}
+          {p.peran === "kasi" && <li><Link href="/pustaka/tinjau">Tandai kajian perlu ditinjau</Link></li>}
         </ul>
         {tanpa.length > 0 && <details className="tanya lembar"><summary>{tanpa.length} PKSI terbit belum punya lembar kajian</summary><ul className="polosan">{tanpa.slice(0, 20).map((b) => <li key={b.id} className="baris antara"><span>{b.nama_barang}<span className="redup kecil"> {b.nomor_pksi}</span></span><BuatLembar permohonan_id={b.id} gaya="tombol polos" /></li>)}</ul></details>}
       </KotakPustaka>

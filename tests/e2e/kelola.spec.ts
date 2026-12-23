@@ -19,8 +19,8 @@ test("FAQ awal tampil, suntingan baru tayang setelah disetujui Kasi", async ({ p
   expect(await umum.content()).not.toContain(baru);
   await masuk(context, "kasi1");
   await page.goto("/faq/kelola");
-  await page.locator("article").filter({ hasText: baru }).getByRole("button", { name: "Setujui dan tayangkan" }).click();
-  await expect(page.getByText("FAQ sudah tayang.")).toBeVisible();
+  await page.locator("article").filter({ hasText: baru }).getByRole("button", { name: "Setujui dan tampilkan" }).click();
+  await expect(page.getByText("FAQ sudah tampil untuk umum.")).toBeVisible();
   await umum.reload();
   await umum.getByLabel("Cari pertanyaan").fill("satu formulir");
   await expect(umum.getByText(baru)).toBeVisible();

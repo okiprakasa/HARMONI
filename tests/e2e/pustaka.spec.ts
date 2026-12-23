@@ -177,8 +177,8 @@ test("lembar dari permohonan, pertimbangan, bentrok ubahan, dan penggabungan", a
   const b = await berkasId("90001240");
   await page.goto(`/permohonan/${b}`);
   await page.getByRole("button", { name: "Buat lembar kajian" }).click();
-  await page.waitForURL(/\/pustaka\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole("heading", { name: "Baut Baja Contoh M12" })).toBeVisible();
+  await page.waitForURL(/\/pustaka\/[0-9a-f-]{36}\/sunting$/);
+  await expect(page.getByLabel("Nama barang")).toHaveValue("Baut Baja Contoh M12");
   const kedua = await (await kirim(r, "/api/pustaka", { permohonan_id: b })).json();
   expect(page.url()).toContain(kedua.id);
   expect(await db.kajian.count({ where: { permohonan_id: b } })).toBe(1);

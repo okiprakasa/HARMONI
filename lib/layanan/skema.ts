@@ -6,6 +6,9 @@ export const wajib = (nama: string, maks = 300) =>
   z.string({ error: `${nama} belum diisi.` }).trim().min(1, `${nama} belum diisi.`).max(maks, `${nama} terlalu panjang.`);
 export const opsional = (maks = 300) =>
   z.string().trim().max(maks, "Isian terlalu panjang.").nullish().transform((s) => s || null);
+/** Nomor PKSI disimpan dalam huruf besar tanpa spasi ganda, supaya nomor yang sama selalu bertaut. */
+export const rapiNomor = (s: string) => s.trim().replace(/\s+/g, " ").toUpperCase();
+export const nomorPksiOpsional = opsional(100).transform((s) => s && rapiNomor(s));
 export const tanggal = (nama: string) =>
   z.string({ error: `${nama} belum diisi.` }).min(1, `${nama} belum diisi.`).refine(tanggalSah, `${nama} tidak dikenali. Pilih tanggal dari kalender.`);
 export const tanggalOpsional = (nama: string) =>
@@ -17,7 +20,7 @@ export const skemaPermohonan = z
   .object({
     id_nadine: z.string({ error: "ID Nadine belum diisi." }).trim().regex(/^\d{4,20}$/, "ID Nadine harus berupa angka, 4 sampai 20 digit."),
     jenis: z.enum(["baru", "peninjauan"]).default("baru"),
-    nomor_pksi_asal: opsional(100),
+    nomor_pksi_asal: nomorPksiOpsional,
     nomor_surat: opsional(100),
     tanggal_surat: tanggalOpsional("Tanggal permohonan"),
     perusahaan: wajib("Nama perusahaan"),

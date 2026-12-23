@@ -1,3 +1,4 @@
+import { tutupServer } from "./henti";
 import { PgBoss } from "pg-boss";
 import * as webpush from "web-push";
 import { SISTEM, catatAudit } from "./audit";
@@ -69,6 +70,7 @@ export async function kirimSatu(id: string) {
 export async function pindaiSatu(id: string) {
   const d = await db.dokumen.findUnique({ where: { id } });
   if (!d || d.status_pindai !== "menunggu") return;
+  await db.dokumen.update({ where: { id }, data: { percobaan_pindai: { increment: 1 } } });
   const hasil = await pindai(await penyimpanan.baca(d.kunci_simpan));
   await db.dokumen.update({ where: { id }, data: { status_pindai: hasil } });
   if (hasil === "bersih" && d.status_baca === "menunggu") await bacaSegera();
@@ -103,8 +105,14 @@ async function sapu() {
 }
 
 async function sapuPindai() {
-  const tunggu = await db.dokumen.findMany({ where: { status_pindai: "menunggu", dibatalkan_pada: null }, take: 50, select: { id: true } });
-  for (const d of tunggu) await pindaiSatu(d.id).catch((e) => console.error("Pemindaian belum berhasil:", pesan(e)));
+  // Yang paling jarang dicoba lebih dulu, supaya beberapa berkas bermasalah tidak menahan yang lain.
+  const tunggu = await db.dokumen.findMany({ where: { status_pindai: "menunggu", dibatalkan_pada: null }, orderBy: [{ percobaan_pindai: "asc" }, { diunggah_pada: "asc" }], take: 50, select: { id: true } });
+  let beruntun = 0;
+  for (const d of tunggu) {
+    beruntun = await pindaiSatu(d.id).then(() => 0, (e) => { console.error("Pemindaian belum berhasil:", pesan(e)); return beruntun + 1; });
+    // Tiga kali berturut-turut berarti antivirusnya yang bermasalah. Dicoba lagi pada sapuan berikutnya.
+    if (beruntun >= 3) break;
+  }
 }
 
 async function bersihkan() {
@@ -128,7 +136,9 @@ export async function susunUlangSegera() {
 export async function mulaiPekerjaan() {
   if (g.harmoniMulai) return;
   g.harmoniMulai = true;
-  const boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 4 });
+  // Di server resmi, skema antrean sudah disiapkan karena peran aplikasi tidak boleh membuat skema.
+  const skemaAda = await db.$queryRaw<{ ada: boolean }[]>`SELECT to_regnamespace('pgboss') IS NOT NULL AS ada`.then((r) => !!r[0]?.ada, () => false);
+  const boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 4, createSchema: !skemaAda });
   boss.on("error", (e) => console.error("Antrean:", pesan(e)));
   try {
     await boss.start();
@@ -150,8 +160,8 @@ export async function mulaiPekerjaan() {
     void dengarkanTelegram();
     await boss.send("harian");
     g.harmoniSapu = Date.now();
-    // Pesan yang sedang dikirim diselesaikan dulu sebelum aplikasi berhenti.
-    if (process.env.NEXT_MANUAL_SIG_HANDLE) for (const s of ["SIGTERM", "SIGINT"] as const) process.once(s, () => void boss.stop({ graceful: true, timeout: 8000 }).catch(() => {}).finally(() => process.exit(0)));
+    // Unggahan yang sedang berjalan dan pesan yang sedang dikirim diselesaikan dulu sebelum aplikasi berhenti.
+    if (process.env.NEXT_MANUAL_SIG_HANDLE) for (const s of ["SIGTERM", "SIGINT"] as const) process.once(s, () => void Promise.all([tutupServer(12_000), boss.stop({ graceful: true, timeout: 8000 }).catch(() => {})]).finally(() => process.exit(0)));
   } catch (e) {
     g.harmoniMulai = false;
     console.error("Antrean belum berjalan, dicoba lagi dalam 30 detik:", pesan(e));

@@ -13,11 +13,11 @@ export default async function KolomTampilHalaman() {
     <div className="tumpuk" style={{ maxWidth: 800 }}>
       <div className="rapat"><h1>Kolom yang tampil</h1><p>Tahap, tanggal tahap, dan keterangan selalu tampil untuk semua pihak. Importir selalu bisa membuka unggahannya sendiri. Baris dokumen mengatur unduhan PKSI.</p></div>
       <FormPengaturan kunci="kolom_tampil" hariIni={hariIni()}>
-        <table>
+        <table className="utuh">
           <thead><tr><th>Data</th>{PIHAK.map(([k, n]) => <th key={k}>{n}</th>)}</tr></thead>
           <tbody>
             {(Object.entries(KOLOM) as [Kolom, string][]).map(([k, nama]) => (
-              <tr key={k}><td>{nama}</td>{PIHAK.map(([p, n]) => <td key={p}>{(k === "catatan" && p !== "ptsp") || (k === "dokumen" && p === "publik") ? <><input type="checkbox" name={`${p}.${k}`} hidden /><span className="redup kecil">Selalu tertutup</span></> : <label className="pilih"><input type="checkbox" name={`${p}.${k}`} defaultChecked={a[p][k]} /><span className="sr">{nama} untuk {n}</span></label>}</td>)}</tr>
+              <tr key={k}><td>{nama}</td>{PIHAK.map(([p, n]) => <td key={p}>{(k === "catatan" && p !== "ptsp") || (k === "dokumen" && p === "publik") ? <><input type="checkbox" name={`${p}.${k}`} hidden /><span className="redup kecil">Tertutup</span></> : <label className="pilih"><input type="checkbox" name={`${p}.${k}`} defaultChecked={a[p][k]} /><span className="sr">{nama} untuk {n}</span></label>}</td>)}</tr>
             ))}
           </tbody>
         </table>

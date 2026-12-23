@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { alamatIp, bolehMencoba } from "@/lib/batas-laju";
+import { alamatIp, bolehMencoba, catatGagal, terlaluBanyakGagal } from "@/lib/batas-laju";
 import { Galat } from "@/lib/galat";
 import { bacaJson } from "@/lib/isi-permintaan";
 import { rapikanKode } from "@/lib/kripto";
@@ -16,11 +16,17 @@ export async function POST(req: Request) {
     const jaga = async (kunci: string, maks: number) => {
       if (!(await bolehMencoba(kunci, maks, atur.jendela_menit))) throw new Galat(`Terlalu banyak percobaan. Coba lagi dalam ${atur.jendela_menit} menit.`, 429);
     };
-    await jaga(`lacak-ip:${alamatIp(req.headers)}`, atur.per_ip);
+    const ip = alamatIp(req.headers);
+    await jaga(`lacak-ip:${ip}`, atur.per_ip);
     const d = skema.parse(await bacaJson(req, 4096));
-    await jaga(`lacak-id:${d.id_nadine}`, atur.per_id);
+    // Batas per ID berlaku untuk tiap alamat, supaya orang lain tidak bisa mengunci pemohon dari berkasnya sendiri.
+    await jaga(`lacak-id:${d.id_nadine}:${ip}`, atur.per_id);
+    // Penjaga terakhir terhadap tebakan dari banyak alamat sekaligus. Hanya tebakan salah yang dihitung.
+    const semua = `lacak-gagal:${d.id_nadine}`;
+    if (await terlaluBanyakGagal(semua, atur.per_id * 20, atur.jendela_menit)) throw new Galat(`Terlalu banyak percobaan. Coba lagi dalam ${atur.jendela_menit} menit.`, 429);
     const hasil = await lacakPublik(d.id_nadine, rapikanKode(d.kode));
     // Kalimatnya sama, baik ID maupun kodenya yang salah.
+    if (!hasil) await catatGagal(semua);
     if (!hasil) throw new Galat("Permohonan tidak ditemukan. Periksa ID Nadine dan kode verifikasi pada email pendaftaran.", 404);
     return Response.json(hasil);
   } catch (e) {

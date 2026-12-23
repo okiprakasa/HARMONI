@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FormPengguna } from "@/komponen/form-admin";
+import { Surel } from "@/komponen/surel";
 import { db } from "@/lib/db";
 import { daftarSeksi } from "@/lib/layanan/seksi";
 import { wajibPeran } from "@/lib/sesi";
@@ -15,7 +16,7 @@ export default async function Pengguna() {
       <section className="lembar">
         <table className="lipat">
           <thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Seksi</th><th>Akun</th><th><span className="sr">Tindakan</span></th></tr></thead>
-          <tbody>{orang.map((o) => <tr key={o.id}><td data-nama="Nama">{o.nama}</td><td data-nama="Email">{o.email}</td><td data-nama="Peran">{NAMA_PERAN[o.peran]}</td><td data-nama="Seksi">{o.seksi ?? ""}</td><td data-nama="Akun">{o.aktif ? "Aktif" : "Tidak aktif"}</td><td data-nama="Tindakan"><FormPengguna awal={{ id: o.id, nama: o.nama, email: o.email, peran: o.peran, seksi: o.seksi, aktif: o.aktif }} peran={peran} seksi={seksi} /></td></tr>)}</tbody>
+          <tbody>{orang.map((o) => <tr key={o.id}><td data-nama="Nama">{o.nama}</td><td data-nama="Email"><span><Surel a={o.email} /></span></td><td data-nama="Peran">{NAMA_PERAN[o.peran]}</td><td data-nama="Seksi">{o.seksi ?? ""}</td><td data-nama="Akun">{o.aktif ? "Aktif" : "Tidak aktif"}</td><td data-nama="Tindakan"><FormPengguna awal={{ id: o.id, nama: o.nama, email: o.email, peran: o.peran, seksi: o.seksi, aktif: o.aktif }} peran={peran} seksi={seksi} /></td></tr>)}</tbody>
         </table>
       </section>
     </div>

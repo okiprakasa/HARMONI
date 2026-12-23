@@ -64,13 +64,13 @@ test.describe.serial("tanya analis", () => {
     expect(await umum.content()).not.toContain(jawaban);
     await masuk(context, "kasi1");
     await page.goto("/faq/kelola");
-    await page.locator("article").filter({ hasText: jawaban }).getByRole("button", { name: "Setujui dan tayangkan" }).click();
-    await expect(page.getByText("FAQ sudah tayang.")).toBeVisible();
+    await page.locator("article").filter({ hasText: jawaban }).getByRole("button", { name: "Setujui dan tampilkan" }).click();
+    await expect(page.getByText("FAQ sudah tampil untuk umum.")).toBeVisible();
     await umum.reload();
     expect(await umum.content()).toContain(jawaban);
     await umum.close();
     await page.goto(`/tiket/${id}`);
-    await expect(page.getByText("Sudah tayang di FAQ.")).toBeVisible();
+    await expect(page.getByText("Sudah tampil di FAQ.")).toBeVisible();
   });
 
   test("tiket yang lewat target naik ke Kasi satu kali", async ({ page, context }) => {

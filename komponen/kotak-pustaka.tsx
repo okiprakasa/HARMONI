@@ -35,13 +35,13 @@ export function KotakPustaka({ awal, jenis, children }: { awal: HasilPustaka; je
       </div>
       {galat && <p className="galat" role="alert">{galat}</p>}
       {!kata && children}
-      <section className="rapat" aria-busy={mencari}>
+      {!galat && <><section className="rapat" aria-busy={mencari}>
         <h2 aria-live="polite">{!kata ? "Kajian terbaru" : mencari ? "Mencari" : `${hasil.kajian.length} kajian cocok`}</h2>
         {hasil.kajian.length > 0 && <DaftarKajian isi={hasil.kajian} />}
         {kosong && !mencari && <p className="lembar">{kata ? "Tidak ada yang cocok. Coba nama bahannya, atau pos 4 digit." : "Belum ada lembar kajian."}</p>}
       </section>
       {kata && hasil.rujukan.length > 0 && <section className="rapat"><h2>Rujukan</h2><ul className="daftar">{hasil.rujukan.map((r) => <li key={r.id}><Link className="butir satu-kolom" href={`/pustaka/rujukan#r-${r.id}`} prefetch={false}><strong>{r.judul}</strong><span className="redup kecil">{jenis[r.jenis]}, {r.penulis}{r.tahun ? `, ${r.tahun}` : ""}</span></Link></li>)}</ul></section>}
-      {kata && hasil.catatan.length > 0 && <section className="rapat"><h2>Catatan pembelajaran</h2><ul className="daftar">{hasil.catatan.map((c) => <li key={c.id}><Link className="butir satu-kolom" href={c.kajian_id ? `/pustaka/${c.kajian_id}` : `/pustaka/rujukan#c-${c.id}`} prefetch={false}><strong>{c.judul}</strong><span className="redup kecil">{c.pos ? `Pos ${c.pos}. ` : ""}{c.isi}</span></Link></li>)}</ul></section>}
+      {kata && hasil.catatan.length > 0 && <section className="rapat"><h2>Catatan pembelajaran</h2><ul className="daftar">{hasil.catatan.map((c) => <li key={c.id}><Link className="butir satu-kolom" href={c.kajian_id ? `/pustaka/${c.kajian_id}` : `/pustaka/rujukan#c-${c.id}`} prefetch={false}><strong>{c.judul}</strong><span className="redup kecil">{c.pos ? `Pos ${c.pos}. ` : ""}{c.isi}</span></Link></li>)}</ul></section>}</>}
     </div>
   );
 }

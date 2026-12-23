@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bacaUlang, gabungkan, putuskanTag, skemaPutusanTag, skemaTagBaru, tambahTag, tarikKajian, tautkan } from "@/lib/layanan/arsip";
+import { bacaUlang, gabungkan, lepaskan, putuskanTag, skemaJenisBerkas, skemaPutusanTag, skemaTagBaru, tambahTag, tarikKajian, tautkan, ubahJenis } from "@/lib/layanan/arsip";
 import { PENULIS, skemaKeadaan, ubahKeadaan } from "@/lib/layanan/kajian";
 import { transaksi } from "@/lib/layanan/permohonan";
 import { cabutRingkasan, putuskanRingkasan, simpanRingkasan, skemaPutusan, skemaRingkasan } from "@/lib/layanan/ringkasan";
@@ -17,6 +17,8 @@ export const POST = pilihAksi({
   keadaan: rute({ peran: PENULIS, skema: skemaKeadaan }, ({ p, isi, params }) => transaksi((k) => ubahKeadaan(k, params.id, isi, p))),
   gabung: rute({ peran: PENULIS, skema: z.object({ ke: z.uuid({ error: "Lembar tujuan belum dipilih." }) }) }, ({ p, isi, params }) => transaksi((k) => gabungkan(k, params.id, isi.ke, p))),
   tautkan: rute({ peran: PENULIS, skema: z.object({ permohonan_id: z.uuid() }) }, ({ p, isi, params }) => transaksi((k) => tautkan(k, params.id, isi.permohonan_id, p))),
+  lepas: rute({ peran: PENULIS, skema: z.object({}) }, ({ p, params }) => transaksi((k) => lepaskan(k, params.id, p))),
+  "jenis-berkas": rute({ peran: PENULIS, skema: skemaJenisBerkas }, ({ p, isi, params }) => transaksi((k) => ubahJenis(k, params.id, isi, p))),
   tarik: rute({ peran: PENULIS, skema: alasan }, ({ p, isi, params }) => transaksi((k) => tarikKajian(k, params.id, isi.alasan, p))),
   rujukan: rute({ peran: PENULIS, skema: z.object({ rujukan_id: z.uuid({ error: "Rujukan belum dipilih." }), pasang: z.boolean() }) }, ({ p, isi, params }) => transaksi((k) => pasangRujukan(k, params.id, isi, p))),
   "baca-ulang": rute({ peran: PENULIS, skema: z.object({ dokumen_id: z.uuid() }) }, async ({ p, isi, params }) => { await transaksi((k) => bacaUlang(k, params.id, isi.dokumen_id, p)); await bacaSegera(); }),

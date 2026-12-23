@@ -26,5 +26,5 @@ export function Isian({ nama, label, bantu, galat, penuh, kunci, ...lain }: Dasa
 /** Galat umum, atau galat kolom yang tidak punya tempat sendiri. */
 export function Galat({ galat, kolom = [] }: { galat: GalatKirim | null; kolom?: string[] }) {
   if (!galat || (galat.kolom && kolom.includes(galat.kolom))) return null;
-  return <p className="galat" role="alert">{galat.galat}</p>;
+  return <p className="galat" role="alert">{galat.galat}{galat.masuk && <> Isian Anda masih ada di halaman ini. <a href="/masuk" target="_blank" rel="noopener">Masuk di tab baru</a>, lalu simpan lagi di sini.</>}</p>;
 }

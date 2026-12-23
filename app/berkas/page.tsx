@@ -5,6 +5,8 @@ import { PindahStatus } from "@/komponen/status";
 import { kalimatBatas, Tanda } from "@/komponen/tanda";
 import { db } from "@/lib/db";
 import { hitungan, kemendesakan, langkahUntuk, SERTA } from "@/lib/layanan/permohonan";
+import { jumlahUsulanFaq } from "@/lib/layanan/kerja-tu";
+import { ringkasanMenunggu } from "@/lib/layanan/ringkasan";
 import { pelaksanaSeksi } from "@/lib/layanan/seksi";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
@@ -15,14 +17,17 @@ export const metadata: Metadata = { title: "Berkas" };
 export default async function Berkas() {
   const p = await wajibPeran("pelaksana", "kasi");
   const kasi = p.peran === "kasi";
-  const [libur, berkas, pelaksana, tanpaPksi, { maks_mb }] = await Promise.all([
+  const [libur, berkas, pelaksana, tanpaPksi, { maks_mb }, tiket, faq, ringkasan] = await Promise.all([
     ambilLibur(),
     db.permohonan.findMany({
       where: { dibatalkan_pada: null, status: { notIn: ["terbit", "ditolak"] }, ...(kasi ? { OR: [{ seksi: p.seksi }, { seksi: null }] } : { pelaksana_id: p.id }) }, include: SERTA,
     }),
     kasi ? pelaksanaSeksi(p.seksi) : [],
-    kasi ? [] : db.permohonan.findMany({ where: { pelaksana_id: p.id, dibatalkan_pada: null, status: "terbit", dokumen: { none: { jenis: "pksi", dibatalkan_pada: null } } }, orderBy: { tanggal_pksi: "desc" }, take: 10, select: { id: true, id_nadine: true, nama_barang: true, nomor_pksi: true } }),
+    kasi ? [] : db.permohonan.findMany({ where: { pelaksana_id: p.id, dibatalkan_pada: null, status: "terbit", dokumen: { none: { jenis: "pksi", dibatalkan_pada: null, dibuka_pada: { not: null } } } }, orderBy: { tanggal_pksi: "desc" }, take: 10, select: { id: true, id_nadine: true, nama_barang: true, nomor_pksi: true } }),
     ambilPengaturan("berkas"),
+    db.tiket.count({ where: { status: "menunggu", ...(kasi ? { naik_pada: { not: null } } : {}) } }),
+    kasi ? jumlahUsulanFaq() : 0,
+    kasi ? db.ringkasan.count({ where: ringkasanMenunggu }) : 0,
   ]);
   const daftar = berkas.map((b) => ({ b, h: hitungan(b, libur), l: langkahUntuk(p, b) })).sort((x, y) => kemendesakan(x.b, x.h) - kemendesakan(y.b, y.h));
   const kelompok = kasi ? [["Belum dibagikan", daftar.filter(({ b }) => !b.pelaksana_id)] as const, ["Sedang dikerjakan", daftar.filter(({ b }) => b.pelaksana_id)] as const] : [["", daftar] as const];
@@ -31,6 +36,11 @@ export default async function Berkas() {
       <div className="rapat">
         <h1>{kasi ? "Berkas seksi" : "Berkas saya"}</h1>
         <p className="redup">{daftar.length ? `${daftar.length} berkas belum selesai. Yang paling mendesak ada di atas.` : "Tidak ada berkas yang perlu ditindaklanjuti."}</p>
+        {tiket + faq + ringkasan > 0 && <ul className="baris tautan">
+          {tiket > 0 && <li><Link href="/tiket">{tiket} pertanyaan PTSP {kasi ? "lewat target" : "menunggu jawaban"}</Link></li>}
+          {faq > 0 && <li><Link href="/faq/kelola">{faq} usulan FAQ menunggu persetujuan</Link></li>}
+          {ringkasan > 0 && <li><Link href="/pustaka/ringkasan">{ringkasan} ringkasan menunggu persetujuan</Link></li>}
+        </ul>}
       </div>
       {kelompok.filter(([, d]) => d.length > 0).map(([judul, d]) => (
         <section key={judul} className="rapat">
@@ -52,8 +62,8 @@ export default async function Berkas() {
       ))}
       {tanpaPksi.length > 0 && (
         <section className="rapat">
-          <h2>PKSI terbit, berkasnya belum diunggah</h2>
-          <p className="redup">Importir baru bisa mengunduh PKSI setelah berkasnya ada di sini.</p>
+          <h2>PKSI terbit, berkasnya belum terbuka untuk pemohon</h2>
+          <p className="redup">Unggah PKSI yang sudah ditandatangani. Bila berkasnya sudah diunggah sebelum terbit, buka permohonannya lalu pilih "Buka untuk pemohon".</p>
           <ul className="daftar">
             {tanpaPksi.map((b) => (
               <li key={b.id} className="berkas">

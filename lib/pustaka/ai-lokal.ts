@@ -17,7 +17,7 @@ const JENIS = ["pos_hs", "komposisi", "fungsi", "bentuk", "istilah"] as const;
 
 /** Lapis 2, mati sejak awal. Usulan yang tidak tertulis di naskahnya dibuang, supaya karangan model tidak ikut masuk. */
 export async function usulanAi(teks: string, model: string): Promise<UsulanTag[]> {
-  if (!aiSiap() || !model) return [];
+  if (!aiSiap() || !model || /cloud/i.test(model)) return [];
   const potong = teks.slice(0, 12_000);
   const r = await fetch(new URL("/api/chat", process.env.OLLAMA_URL), {
     method: "POST", headers: { "Content-Type": "application/json" }, redirect: "error", signal: AbortSignal.timeout(180_000),

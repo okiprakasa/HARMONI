@@ -10,7 +10,7 @@ export default async function Dasbor() {
   const p = await wajibPeran("kasi", "kasubdit", "direktur");
   const d = await dataDasbor(p);
   return (
-    <div className="tumpuk">
+    <div className="tumpuk dasbor">
       <div className="rapat">
         <h1>Dasbor{p.peran === "kasi" ? ` ${p.seksi}` : ""}</h1>
         <p>{d.aktif.length} berkas berjalan. <span className={d.lewat ? "tanda lewat" : ""}>{d.lewat} lewat batas</span>, <span className={d.mendekati ? "tanda mendekati" : ""}>{d.mendekati} mendekati batas</span>, {d.dataLewat} dengan batas data pemohon terlewat.</p>
@@ -18,18 +18,18 @@ export default async function Dasbor() {
       <div className="dua">
         <section className="lembar">
           <h2>Jumlah dan rata-rata hari kerja per tahap</h2>
-          <table>
+          <div className="gulir"><table>
             <thead><tr><th>Tahap</th><th className="angka">Berkas</th><th className="angka">Rata-rata hari</th></tr></thead>
             <tbody>{d.tahap.map((t) => <tr key={t.tahap}><td>{t.nama}</td><td className="angka">{t.jumlah}</td><td className="angka">{["terbit", "ditolak"].includes(t.tahap) ? "" : angka(t.rata)}</td></tr>)}</tbody>
-          </table>
+          </table></div>
           <p className="redup kecil" style={{ marginTop: 12 }}>Rata-rata waktu di laboratorium: {d.rataLab === null ? "belum ada berkas yang diuji" : `${angka(d.rataLab)} hari kerja dari ${d.jumlahLab} berkas`}. Berkas yang masih berjalan ikut dihitung sampai hari ini.</p>
         </section>
         <section className="lembar">
           <h2>Beban per pelaksana</h2>
-          <table>
+          <div className="gulir"><table>
             <thead><tr><th>Pelaksana</th><th className="angka">Berjalan</th><th className="angka">Mendekati</th><th className="angka">Lewat</th></tr></thead>
             <tbody>{d.beban.map((b) => <tr key={b.id}><td>{b.nama}</td><td className="angka">{b.aktif}</td><td className="angka">{b.mendekati}</td><td className="angka">{b.lewat}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </section>
       </div>
       <section className="lembar">
@@ -49,8 +49,8 @@ const Tabel = ({ isi }: { isi: Awaited<ReturnType<typeof dataDasbor>>["aktif"] }
           <tr key={b.id}>
             <td data-nama="Permohonan"><span><Link href={`/permohonan/${b.id}`} prefetch={false}>{b.nama_barang}</Link><br /><span className="redup kecil">{b.id_nadine}</span></span></td>
             <td data-nama="Status">{STATUS[b.status].nama}</td><td data-nama="Pelaksana">{b.pelaksana?.nama ?? "Belum dibagikan"}</td>
-            <td className="angka" data-nama="Hari menurut acuan">{h.hari}</td><td className="angka" data-nama="Hari sejak lengkap">{h.total}</td><td className="angka" data-nama="Hari di lab">{h.lab}</td>
-            <td data-nama="Batas"><span><Tanda h={h} /><br /><span className="redup kecil">{kalimatBatas(h)}</span></span></td>
+            <td className="angka layar-lebar" data-nama="Hari menurut acuan">{h.hari}</td><td className="angka layar-lebar" data-nama="Hari sejak lengkap">{h.total}</td><td className="angka layar-lebar" data-nama="Hari di lab">{h.lab}</td>
+            <td data-nama="Batas"><span><Tanda h={h} /><br /><span className="redup kecil">{kalimatBatas(h)}</span><span className="redup kecil layar-hp"><br />{h.hari} hari menurut acuan, {h.total} sejak lengkap, {h.lab} di lab</span></span></td>
           </tr>
         ))}
       </tbody>

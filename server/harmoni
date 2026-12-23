@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Satu perintah untuk mengurus HARMONI di server. Penjelasannya di server/PANDUAN.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ENV=.env.server
+dc() { docker compose -f compose.server.yaml --env-file "$ENV" "$@"; }
+alat() { dc run --rm -T "${@:1}"; }
+nilai() { grep -E "^$1=" "$ENV" | tail -1 | cut -d= -f2-; }
+ganti() { local t; t=$(mktemp ./.env.server.XXXXXX); chmod 600 "$t"; awk -v k="$1" -v v="$2" 'index($0, k "=")==1 { print k "=" v; next } { print }' "$ENV" > "$t"; mv "$t" "$ENV"; }
+# Berhenti menunggu begitu aplikasinya berulang kali gagal mulai.
+sehat() {
+  local id; id=$(dc ps -aq app)
+  for _ in $(seq 60); do
+    case "$(docker inspect -f '{{.State.Health.Status}} {{.RestartCount}}' "$id" 2>/dev/null)" in
+      healthy*) return 0 ;;
+      *" 0" | *" 1") sleep 1 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+periksa_isian() {
+  [ -e "$ENV" ] || { echo "$ENV belum ada. Jalankan ./server/harmoni siapkan lebih dulu."; exit 1; }
+  local kurang=""
+  for n in APP_URL SMTP_HOST EMAIL_PENGIRIM VAPID_KONTAK FOLDER_CADANGAN; do [ -n "$(nilai "$n")" ] || kurang="$kurang $n"; done
+  [ -z "$kurang" ] || { echo "Isi dulu di $ENV:$kurang"; exit 1; }
+}
+# Folder yang tidak benar-benar tersambung ke server ini membuat cadangan hilang tanpa disadari.
+cadangkan() {
+  dc exec -T cadangan sh /skrip/cadangkan.sh sekali
+  [ -e "$(nilai FOLDER_CADANGAN)/terakhir" ] || { echo "Cadangan tidak terlihat di $(nilai FOLDER_CADANGAN). Folder itu tidak tersambung ke Docker. Pilih folder lain."; exit 1; }
+}
+gagal_mulai() { echo "Aplikasi tidak bisa mulai. Catatan terakhirnya:"; dc logs --no-log-prefix --tail 15 app; exit 1; }
+migrasi() {
+  alat alat npx prisma migrate deploy
+  alat alat npx tsx scripts/peran-db.ts
+}
+naik() { dc up -d db clamav cadangan app; }
+case "${1:-}" in
+  siapkan)
+    [ -e "$ENV" ] && { echo "$ENV sudah ada, tidak diubah."; exit 0; }
+    gambar=${2:?Tulis nama paket, misalnya ghcr.io/pemilik/harmoni}; versi=${3:?Tulis versi paket}
+    docker pull -q "$gambar:alat-$versi" >/dev/null 2>&1 || docker image inspect "$gambar:alat-$versi" >/dev/null
+    vapid=$(docker run --rm "$gambar:alat-$versi" node -e 'const v=require("web-push").generateVAPIDKeys();console.log(v.publicKey+" "+v.privateKey)')
+    umask 077
+    cat > "$ENV" <<ISI
+HARMONI_GAMBAR=$gambar
+HARMONI_VERSI=$versi
+# Diisi pengelola server
+APP_URL=
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+EMAIL_PENGIRIM=
+VAPID_KONTAK=
+# Folder di diska lain, bukan diska tempat Docker menyimpan data
+FOLDER_CADANGAN=
+JAM_CADANGAN=01
+SIMPAN_HARI=30
+HARMONI_BIND=127.0.0.1
+HARMONI_PORT=3000
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_BOT_NAMA=
+OLLAMA_URL=
+# Dibuat otomatis. KUNCI_RAHASIA wajib disimpan juga di tempat lain. Bila hilang, NPWP dan isi notifikasi tidak bisa dibaca lagi.
+KUNCI_RAHASIA=$(openssl rand -base64 32)
+SANDI_DB_PEMILIK=$(openssl rand -hex 24)
+SANDI_DB_APLIKASI=$(openssl rand -hex 24)
+VAPID_PUBLIC_KEY=${vapid% *}
+VAPID_PRIVATE_KEY=${vapid#* }
+ISI
+    echo "$ENV dibuat. Isi baris yang masih kosong, lalu jalankan ./server/harmoni pasang" ;;
+  pasang) periksa_isian; mkdir -p "$(nilai FOLDER_CADANGAN)"; dc up -d db; migrasi; naik; sehat || gagal_mulai; echo "HARMONI berjalan. Berikutnya buat admin pertama: ./server/harmoni admin \"Nama Lengkap\" nama@alamat" ;;
+  admin) alat alat npx tsx scripts/admin-pertama.ts "${2:-}" "${3:-}" ;;
+  perbarui)
+    baru=${2:?Tulis versi yang dituju}; lama=$(nilai HARMONI_VERSI); gambar=$(nilai HARMONI_GAMBAR)
+    for t in "$baru" "alat-$baru"; do docker pull -q "$gambar:$t" >/dev/null 2>&1 || docker image inspect "$gambar:$t" >/dev/null; done
+    cadangkan
+    ganti HARMONI_VERSI "$baru"
+    if migrasi && naik && sehat; then echo "Sekarang memakai versi $baru. Versi sebelumnya $lama."
+    else ganti HARMONI_VERSI "$lama"; dc up -d app; echo "Versi $baru tidak sehat, dikembalikan ke $lama."; exit 1; fi ;;
+  cadangkan) cadangkan ;;
+  uji-pulih)
+    uji="harmoni_pulih_$(date +%s)"
+    dc exec -T cadangan sh /skrip/pulihkan.sh "${2:-}" "$uji"
+    kode=0
+    alat -e DATABASE_URL="postgresql://harmoni:$(nilai SANDI_DB_PEMILIK)@db:5432/$uji" alat npx tsx scripts/periksa-pulih.ts || kode=$?
+    dc exec -T db dropdb -U harmoni "$uji"
+    exit "$kode" ;;
+  status) dc ps; echo; echo "Cadangan terakhir: $(cat "$(nilai FOLDER_CADANGAN)/terakhir" 2>/dev/null || echo belum ada)" ;;
+  log) dc logs --tail "${2:-100}" app ;;
+  henti) dc stop ;;
+  *) echo "Pilihan: siapkan, pasang, admin, perbarui, cadangkan, uji-pulih, status, log, henti"; exit 1 ;;
+esac

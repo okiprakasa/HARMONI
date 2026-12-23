@@ -22,6 +22,8 @@ export function proxy(req: NextRequest) {
   headers.set("Content-Security-Policy", csp);
   const res = NextResponse.next({ request: { headers } });
   res.headers.set("Content-Security-Policy", csp);
+  // Tunnel uji coba berganti alamat, jadi hanya server resmi yang mewajibkan https.
+  if (!process.env.MODE_PROTOTIPE && process.env.APP_URL?.startsWith("https://")) res.headers.set("Strict-Transport-Security", "max-age=31536000");
   return res;
 }
 

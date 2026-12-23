@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Bagikan, BatalkanPendaftaran, BuatKode, CatatContoh, CatatHardcopy, PerbaikiNomor, TambahRujukan, UnggahDokumen } from "@/komponen/aksi-berkas";
+import { Bagikan, BatalkanPendaftaran, BuatKode, CatatContoh, CatatHardcopy, PerbaikiNomor, PindahSeksi, TambahRujukan, UnggahDokumen } from "@/komponen/aksi-berkas";
 import { BuatLembar } from "@/komponen/aksi-pustaka";
 import { DaftarDokumen } from "@/komponen/daftar-dokumen";
 import { GarisJejak } from "@/komponen/garis-jejak";
@@ -13,13 +13,13 @@ import { db } from "@/lib/db";
 import { dekripsi } from "@/lib/kripto";
 import { dokumenTerlihat } from "@/lib/layanan/dokumen";
 import { bolehUrungkan, hitungan, langkahUntuk, pegangBerkas, SERTA } from "@/lib/layanan/permohonan";
-import { pelaksanaSeksi } from "@/lib/layanan/seksi";
+import { pelaksanaSeksi, seksiBerkasi } from "@/lib/layanan/seksi";
 import { bolehMenulis, serupaPermohonan } from "@/lib/layanan/kajian";
 import { saringLuar } from "@/lib/layanan/tampil";
 import { namaTiket, PERAN_TIKET } from "@/lib/layanan/tiket";
-import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
+import { ambilLibur, ambilPengaturan, tahunLiburKosong } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
-import { JENIS_DOKUMEN, KLASBAR, STATUS, sudahSelesai, tampilPos } from "@/lib/status";
+import { JENIS_DOKUMEN, KEPUTUSAN, KLASBAR, STATUS, sudahSelesai, tampilPos } from "@/lib/status";
 import { hariIni, isi, isiAtauNull, tglPanjang, waktuLokal } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Permohonan" };
@@ -35,7 +35,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   const libur = await ambilLibur();
   const saring = await dokumenTerlihat(p);
   const dokumen = saring ? await db.dokumen.findMany({ where: { permohonan_id: id, ...saring }, orderBy: { diunggah_pada: "asc" }, omit: { teks: true } }) : [];
-  const daftarDokumen = dokumen.length > 0 && <DaftarDokumen dokumen={dokumen} id={p.id} bisaTarik={(d) => d.pemilik_id === p.id && !b.dibatalkan_pada} internal={p.peran !== "ptsp"} />;
+  const daftarDokumen = dokumen.length > 0 && <DaftarDokumen dokumen={dokumen} id={p.id} bisaTarik={(d) => !b.dibatalkan_pada && (d.pemilik_id === p.id || (p.peran === "kasi" && b.seksi === p.seksi && d.dicatat_di_nadine))} internal={p.peran !== "ptsp"} bisaBuka={(d) => !d.dibuka_pada && !b.dibatalkan_pada && pegangBerkas(p, b) && KEPUTUSAN[d.jenis] === b.status} />;
 
   if (p.peran === "ptsp") {
     if (b.dibatalkan_pada) notFound();
@@ -62,7 +62,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   const tu = p.peran === "tu" && !batal;
   const langkah = batal ? [] : langkahUntuk(p, b);
   const selesai = sudahSelesai(b.status);
-  const [riwayat, aturan, { maks_mb }, pelaksana, notif, tiket, mirip] = await Promise.all([
+  const [riwayat, aturan, { maks_mb }, pelaksana, notif, tiket, mirip, seksiLain, liburKosong] = await Promise.all([
     db.riwayat_status.findMany({ where: { permohonan_id: id }, orderBy: { urutan: "asc" }, include: { pelaku: { select: { nama: true } } } }),
     b.versi_aturan_jam ? db.pengaturan.findUnique({ where: { id: b.versi_aturan_jam } }) : null,
     ambilPengaturan("berkas"),
@@ -70,7 +70,10 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
     db.notifikasi.findMany({ where: { permohonan_id: id, kanal: "email" }, orderBy: { dibuat_pada: "desc" }, take: 5 }),
     PERAN_TIKET.includes(p.peran) ? db.tiket.findMany({ where: { permohonan_id: id }, orderBy: { nomor: "desc" }, select: { id: true, nomor: true, topik: true } }) : [],
     p.peran === "tu" ? [] : serupaPermohonan(b),
+    p.peran === "kasi" ? seksiBerkasi(p.seksi) : [],
+    tahunLiburKosong(),
   ]);
+  const tahunBatas = Number((h.batasData ?? h.batas ?? "").slice(0, 4));
   const surat = (r: (typeof riwayat)[number]) => {
     const d = b.permintaan_data.find((x) => x.riwayat_id === r.id), u = b.uji_lab.find((x) => x.riwayat_id === r.id), s = b.uji_lab.find((x) => x.riwayat_selesai_id === r.id);
     if (d) return `Surat nomor ${d.nomor}, batas pemohon ${tglPanjang(isi(d.batas))}.`;
@@ -109,8 +112,10 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
         <div className="baris">
           <PindahStatus id={id} status={b.status} langkah={langkah} hariIni={hariIni()} utama />
           {pegang && p.peran === "kasi" && !selesai && <Bagikan id={id} pelaksana={pelaksana} kini={b.pelaksana_id} />}
+          {pegang && b.seksi && seksiLain.length > 0 && !selesai && <PindahSeksi id={id} seksi={seksiLain} />}
         </div>
       )}
+      <nav className="baris tautan ke-bagian" aria-label="Bagian halaman"><a href="#data-pokok">Data pokok</a>{p.peran !== "tu" && !batal && <a href="#kajian-serupa">Kajian serupa{mirip.length ? ` (${mirip.length})` : ""}</a>}</nav>
       <section className="lembar">
         <h2>Hari kerja</h2>
         <div className="tiga">
@@ -119,6 +124,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
           <div><span>Di laboratorium</span><b>{h.lab} hari</b><span className="redup kecil">{b.uji_lab.length ? "Dari tanggal ND sampai tanggal SHPIB." : "Tidak diuji lab."}</span></div>
         </div>
         <p className="redup kecil" style={{ marginTop: 14 }}>Acuan: {h.acuan === "setelah_hasil_lab" ? "setelah hasil lab" : "sesuai bunyi PMK 194/PMK.04/2016 Pasal 5 ayat (1)"}. Dasar: {aturan?.dasar_tertulis ?? "tidak tercatat."} Hanya untuk internal.</p>
+        {!selesai && !batal && liburKosong.includes(tahunBatas) && <p className="peringatan" style={{ marginTop: 14 }}>Hari libur tahun {tahunBatas} belum dinyatakan lengkap oleh admin, jadi batas ini masih bisa bergeser.</p>}
       </section>
       <div className="dua">
         <div className="tumpuk">
@@ -126,7 +132,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             <h2>Garis jejak</h2>
             <GarisJejak titik={riwayat.filter((r) => !r.dibatalkan_pada).map((r) => ({
               tanggal: isi(r.tanggal_kejadian), judul: STATUS[r.status].nama, keterangan: surat(r), catatan: r.catatan ?? undefined, pelaku: `${r.pelaku?.nama ?? "Sistem"}, dicatat ${waktuLokal(r.dicatat_pada)}`,
-              aksi: pegang && nomorSurat(r) ? <PerbaikiNomor id={id} riwayat_id={r.id} nomor={nomorSurat(r)!} /> : undefined,
+              aksi: pegang && nomorSurat(r) ? <PerbaikiNomor id={id} riwayat_id={r.id} nomor={nomorSurat(r)!} pksi={r.status === "terbit" ? { tanggal: isi(b.tanggal_pksi!), pos: tampilPos(b.pos_tetap) ?? "", hariIni: hariIni() } : undefined} /> : undefined,
             }))} />
             {!batal && bolehUrungkan(p, b) && <div style={{ marginTop: 12 }}><UrungkanStatus id={id} status={b.status} nama={STATUS[b.status].nama} /></div>}
             {dibatalkan.length > 0 && (
@@ -161,13 +167,13 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
           )}
         </div>
         <div className="tumpuk">
-          <section className="lembar">
+          <section className="lembar" id="data-pokok">
             <h2>Data pokok</h2>
             <dl className="data">{pokok.filter(([, v]) => v).map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             {tu && <div className="baris" style={{ marginTop: 12 }}><Link className="tombol polos" href={`/permohonan/${id}/perbaiki`}>Perbaiki data</Link><CatatHardcopy id={id} hariIni={hariIni()} awal={isiAtauNull(b.tanggal_hardcopy)} /><BatalkanPendaftaran id={id} /></div>}
           </section>
           {p.peran !== "tu" && !batal && (
-            <section className="rapat">
+            <section className="rapat" id="kajian-serupa">
               <h2>Kajian serupa di pustaka</h2>
               {mirip.length > 0 ? <DaftarKajian isi={mirip} banding={b.kajian?.id} /> : <p className="lembar redup">Belum ada kajian yang serupa.</p>}
               <div>{b.kajian ? <Link href={`/pustaka/${b.kajian.id}`}>Buka lembar kajian permohonan ini</Link> : bolehMenulis(p) && <BuatLembar permohonan_id={id} />}</div>

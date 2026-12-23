@@ -138,6 +138,14 @@ test("importir hanya mengunggah saat data diminta, dan hanya mengunduh PKSI sert
     { dari: "pemeriksaan_awal", ke: "penyusunan_kajian", tanggal: "2026-08-21" }, { dari: "penyusunan_kajian", ke: "reviu", tanggal: "2026-08-24" },
     { dari: "reviu", ke: "persetujuan_direktur", tanggal: "2026-08-26" }, { dari: "persetujuan_direktur", ke: "terbit", tanggal: "2026-08-27", nomor: `PKSI-${b.id_nadine}`, pos_tetap: "54075200" },
   ]);
+  // Yang diunggah sebelum terbit bisa saja masih konsep, jadi baru terbuka setelah analis menyatakannya resmi.
+  await masuk(context, DUA);
+  expect((await page.request.get(`/api/dokumen/${pksi}`)).status()).toBe(404);
+  await masuk(context, "pelaksana1");
+  await page.goto(`/permohonan/${b.id}`);
+  await page.getByRole("button", { name: "Buka untuk pemohon, pksi.pdf" }).click();
+  await page.locator("dialog").getByRole("button", { name: "Buka untuk pemohon" }).click();
+  await expect(page.getByText("Berkas sekarang bisa dibuka pemohon.")).toBeVisible();
   await masuk(context, DUA);
   expect((await page.request.get(`/api/dokumen/${pksi}`)).status()).toBe(200);
   expect((await page.request.get(`/api/dokumen/${shpib}`)).status()).toBe(404);

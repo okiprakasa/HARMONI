@@ -1,3 +1,4 @@
+import { Surel } from "@/komponen/surel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Keluar, NotifikasiHp, Telegram } from "@/komponen/akun";
@@ -13,7 +14,7 @@ export default async function Akun() {
   return (
     <div className="tumpuk sempit">
       <h1>Akun</h1>
-      <section className="lembar"><h2>{p.nama}</h2><dl className="data"><dt>Email</dt><dd>{p.email.split("@")[0]}<wbr />@{p.email.split("@")[1]}</dd><dt>Peran</dt><dd>{NAMA_PERAN[p.peran]}</dd>{usaha && <><dt>Perusahaan</dt><dd>{usaha.nama}</dd></>}{p.seksi && <><dt>Seksi</dt><dd>{p.seksi}</dd></>}</dl></section>
+      <section className="lembar"><h2>{p.nama}</h2><dl className="data"><dt>Email</dt><dd><Surel a={p.email} /></dd><dt>Peran</dt><dd>{NAMA_PERAN[p.peran]}</dd>{usaha && <><dt>Perusahaan</dt><dd>{usaha.nama}</dd></>}{p.seksi && <><dt>Seksi</dt><dd>{p.seksi}</dd></>}</dl></section>
       <NotifikasiHp kunci={process.env.VAPID_PUBLIC_KEY ?? ""} />
       {(siap || tg?.chat_id) && <Telegram terhubung={Boolean(tg?.chat_id)} />}
       <ul className="daftar">

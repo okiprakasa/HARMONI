@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Bungkus, Galat, Isian, sifat } from "./isian";
+import { useJaga } from "./jaga";
 import { useKabar } from "./kabar";
 import { bacaForm, useKirim } from "./kirim";
 
@@ -13,18 +14,18 @@ const baru = (p: Pos = { pos: "", uraian: "", dipilih: false, alasan: "" }) => (
 export function FormKajian({ awal, hariIni }: { awal: AwalKajian; hariIni: string }) {
   // Isi saat halaman dibuka disimpan, supaya pembaruan di tengah pengisian tidak mengubah versinya.
   const [a] = useState(awal), router = useRouter(), kabar = useKabar();
-  const { sibuk, galat, jalankan } = useKirim();
+  const { sibuk, galat, jalankan } = useKirim(), jaga = useJaga();
   const [pos, setPos] = useState(() => a.pos.map(baru));
   const ubah = (kunci: number, d: Partial<Pos>) => setPos((s) => s.map((x) => (x.kunci === kunci ? { ...x, ...d } : d.dipilih ? { ...x, dipilih: false } : x)));
   const s = (nama: string) => ({ nama, galat, defaultValue: a.isi[nama] ?? "" });
   const luas = (nama: string, label: string, bantu?: string, rows = 3) => <Bungkus nama={nama} label={label} galat={galat} bantu={bantu} penuh><textarea {...sifat(nama, galat, bantu)} rows={rows} defaultValue={a.isi[nama] ?? ""} /></Bungkus>;
   return (
     <form
-      className="tumpuk" noValidate
+      className="tumpuk" noValidate onInput={jaga.tandai}
       onSubmit={async (e) => {
         e.preventDefault();
         const h = await jalankan<{ id: string }>(a.id ? `/api/pustaka/${a.id}` : "/api/pustaka", { ...bacaForm(e.currentTarget), pos: pos.map(({ kunci: _k, ...x }) => x), versi: a.versi }, a.id ? "PUT" : "POST");
-        if (h) { kabar({ teks: "Lembar kajian tersimpan." }); router.push(`/pustaka/${h.id}`); router.refresh(); }
+        if (h) { jaga.lepas(); kabar({ teks: "Lembar kajian tersimpan." }); router.push(`/pustaka/${h.id}`); router.refresh(); }
       }}
     >
       <fieldset className="lembar"><legend>Barang</legend>
@@ -44,7 +45,7 @@ export function FormKajian({ awal, hariIni }: { awal: AwalKajian; hariIni: strin
               <div className="isian"><span className="label">Putusan</span><label className="pilih"><input type="radio" name="pos-dipilih" checked={x.dipilih} onChange={() => ubah(x.kunci, { dipilih: true })} />Pos ini yang dipilih</label></div>
               <Isian nama={`pos.${i}.uraian`} label="Uraian pos (boleh kosong)" value={x.uraian} onChange={(e) => ubah(x.kunci, { uraian: e.target.value })} galat={galat} penuh />
               <Bungkus nama={`pos.${i}.alasan`} label={x.dipilih ? "Alasan dipilih" : "Alasan tidak dipilih"} galat={galat} penuh><textarea {...sifat(`pos.${i}.alasan`, galat)} rows={3} value={x.alasan} onChange={(e) => ubah(x.kunci, { alasan: e.target.value })} /></Bungkus>
-              <div className="penuh"><button type="button" className="tombol polos" aria-label={`Hapus pos ${x.pos || `ke-${i + 1}`}`} onClick={() => setPos((d) => d.filter((y) => y.kunci !== x.kunci))}>Hapus pos ini</button></div>
+              <div className="penuh"><button type="button" className="tombol polos" aria-label={`Hapus pos ${x.pos || `ke-${i + 1}`}`} onClick={() => { jaga.tandai(); setPos((d) => d.filter((y) => y.kunci !== x.kunci)); }}>Hapus pos ini</button></div>
             </div>
           ))}
           <div><button type="button" className="tombol" onClick={() => setPos((d) => [...d, baru()])}>Tambah pos</button></div>
@@ -63,7 +64,7 @@ export function FormKajian({ awal, hariIni }: { awal: AwalKajian; hariIni: strin
       </fieldset>
       <label className="pilih"><input type="checkbox" name="diperiksa" defaultChecked={a.diperiksa} />Isinya sudah dicocokkan dengan berkas aslinya</label>
       <Galat galat={galat} />
-      <div className="baris"><button className="tombol utama" disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan lembar kajian"}</button><button type="button" className="tombol" onClick={() => router.back()}>Tidak jadi</button></div>
+      <div className="baris"><button className="tombol utama" disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan lembar kajian"}</button><button type="button" className="tombol" onClick={() => { if (jaga.boleh()) { jaga.lepas(); router.back(); } }}>Tidak jadi</button></div>
     </form>
   );
 }

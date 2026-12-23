@@ -107,17 +107,17 @@ test("nomor PKSI bisa diperbaiki, dan peninjauan tertaut setelah PKSI asalnya te
   await page.getByRole("button", { name: "Simpan tanggal hardcopy" }).click();
   await expect(page.getByRole("button", { name: "Ubah tanggal hardcopy" })).toBeVisible();
   await masuk(context, "pelaksana1");
-  await lancar(page.request, asal.id, [["terdaftar", "diterima_pelaksana", "2026-08-07"], ["diterima_pelaksana", "pemeriksaan_awal", "2026-08-10"], ["pemeriksaan_awal", "penyusunan_kajian", "2026-08-21"], ["penyusunan_kajian", "reviu", "2026-08-24"], ["reviu", "persetujuan_direktur", "2026-08-25"], ["persetujuan_direktur", "terbit", "2026-08-26", { nomor: "PKSI-SALAH-KETIK", pos_tetap: "19019099" }]]);
+  await lancar(page.request, asal.id, [["terdaftar", "diterima_pelaksana", "2026-08-07"], ["diterima_pelaksana", "pemeriksaan_awal", "2026-08-10"], ["pemeriksaan_awal", "penyusunan_kajian", "2026-08-21"], ["penyusunan_kajian", "reviu", "2026-08-24"], ["reviu", "persetujuan_direktur", "2026-08-25"], ["persetujuan_direktur", "terbit", "2026-08-26", { nomor: `PKSI-SALAH-KETIK-${asal.id_nadine}`, pos_tetap: "19019099" }]]);
   await page.goto(`/permohonan/${asal.id}`);
-  await page.getByRole("button", { name: "Perbaiki nomor" }).click();
-  await page.getByLabel("Nomor yang benar").fill(nomor);
-  await page.getByRole("button", { name: "Simpan nomor" }).click();
+  await page.getByRole("button", { name: "Perbaiki data PKSI" }).click();
+  await page.getByLabel("Nomor PKSI").fill(nomor);
+  await page.getByRole("button", { name: "Simpan data PKSI" }).click();
   await expect(page.getByText(`PKSI nomor ${nomor}`)).toBeVisible();
   expect(await asalTinjauan()).toBe(asal.id);
   expect(await db.log_audit.count({ where: { objek_id: asal.id, tindakan: "Memperbaiki nomor surat" } })).toBe(1);
   // Berkas yang sudah terbit tanpa berkas PKSI tetap diingatkan ke pelaksana.
   await page.goto("/berkas");
-  await expect(page.locator("section").filter({ hasText: "berkasnya belum diunggah" }).getByText(asal.id_nadine)).toBeVisible();
+  await expect(page.locator("section").filter({ hasText: "berkasnya belum terbuka untuk pemohon" }).getByText(asal.id_nadine)).toBeVisible();
 });
 
 test("beberapa dokumen terunggah sekaligus", async ({ page, context }) => {
@@ -146,7 +146,7 @@ test("persetujuan FAQ hanya untuk isi yang dibaca, dan pengembalian memberi tahu
   await masuk(context, "pelaksana1");
   expect((await kirim(page.request, `/api/faq/${id}`, { ...f, jawaban: "Jawaban diganti diam-diam" }, "PUT")).status()).toBe(200);
   await masuk(context, "kasi1");
-  await kartu.getByRole("button", { name: "Setujui dan tayangkan" }).click();
+  await kartu.getByRole("button", { name: "Setujui dan tampilkan" }).click();
   await expect(page.getByText("Isinya baru saja diubah pengusul.")).toBeVisible();
   await kartu.getByRole("button", { name: "Kembalikan ke pengusul" }).click();
   await page.getByLabel("Yang perlu diperbaiki").fill("Sebutkan pasalnya.");

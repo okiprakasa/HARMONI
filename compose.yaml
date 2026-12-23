@@ -24,6 +24,7 @@ services:
     environment: { DATABASE_URL: "postgresql://harmoni:harmoni@db:5432/harmoni" }
     depends_on: { db: { condition: service_healthy } }
   app:
+    stop_grace_period: 30s
     profiles: [lengkap]
     build: { context: ., target: app }
     env_file: .env

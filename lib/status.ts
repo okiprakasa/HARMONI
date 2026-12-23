@@ -114,5 +114,8 @@ export const JENIS_DOKUMEN: Record<string, string> = {
   shpib: "SHPIB",
   nota_pengantar: "Nota pengantar kajian",
   data_tambahan: "Data tambahan dari pemohon",
-  pksi: "PKSI atau surat penolakan",
+  pksi: "PKSI",
+  surat_penolakan: "Surat penolakan",
 };
+/** Berkas keputusan hanya terbuka untuk pihak luar pada status ini, dan hanya setelah dinyatakan resmi. */
+export const KEPUTUSAN: Partial<Record<string, "terbit" | "ditolak">> = { pksi: "terbit", surat_penolakan: "ditolak" };

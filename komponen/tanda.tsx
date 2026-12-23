@@ -21,5 +21,5 @@ export function TandaTiket({ t }: { t: { status: "menunggu" | "dijawab" | "seles
   return <span className="tanda biasa">Target {tglPendek(t.batas)}</span>;
 }
 
-const WARNA: Record<Keadaan, string> = { belum: "biasa", berlaku: "selesai", kedaluwarsa: "mendekati", diganti: "lewat", tinjau: "lewat" };
+const WARNA: Record<Keadaan, string> = { belum: "biasa", tanpa_tanggal: "mendekati", berlaku: "selesai", kedaluwarsa: "mendekati", diganti: "lewat", tinjau: "lewat" };
 export const TandaKajian = ({ keadaan }: { keadaan: Keadaan }) => <span className={`tanda ${WARNA[keadaan]}`}>{NAMA_KEADAAN[keadaan]}</span>;

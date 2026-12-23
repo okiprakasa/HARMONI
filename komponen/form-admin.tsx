@@ -62,7 +62,7 @@ export function FormPengaturan({ kunci, hariIni, susun, children }: { kunci: "at
         <Isian kunci={`${kunci}-dasar_tertulis`} nama="dasar_tertulis" label="Dasar tertulis" placeholder="Misalnya nomor dan tanggal ND" galat={galat} />
       </div>
       <Pesan galat={galat} />
-      <div><button className={susun ? "tombol" : "tombol utama"} disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan pengaturan"}</button></div>
+      <div><button className={susun ? "tombol" : "tombol utama"} disabled={sibuk}>{sibuk ? "Menyimpan" : `Simpan pengaturan${susun ? ` ${susun}` : ""}`}</button></div>
     </form>
   );
 }
