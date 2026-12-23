@@ -1,4 +1,4 @@
-FROM node:24-alpine AS dasar
+FROM node:26-alpine AS dasar
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN apk upgrade --no-cache
