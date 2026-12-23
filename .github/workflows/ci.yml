@@ -23,7 +23,7 @@ jobs:
   alur:
     name: Uji alur, bagian ${{ matrix.bagian }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy: { fail-fast: false, matrix: { bagian: [1, 2, 3] } }
     services:
       db:
@@ -43,8 +43,8 @@ jobs:
         with: { node-version: 26, cache: npm }
       - run: npm ci
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils tesseract-ocr tesseract-ocr-ind tesseract-ocr-eng
-      # Unduhan peramban kadang tersendat, jadi dibatasi dan dicoba sekali lagi.
-      - run: timeout 240 npx playwright install --with-deps chromium webkit || timeout 300 npx playwright install --with-deps chromium webkit
+      # Unduhannya kadang lambat. Jangan diputus di tengah jalan, karena pemasang yang tertinggal mengunci percobaan berikutnya.
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run build
       - run: npm run uji:e2e -- --shard=${{ matrix.bagian }}/3
       - if: failure()
