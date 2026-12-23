@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export type GalatKirim = { galat: string; kolom?: string };
 export type Jawaban<T> = { ok: true; data: T } | ({ ok: false } & GalatKirim);
@@ -20,6 +20,10 @@ export async function kirim<T = unknown>(alamat: string, isi: unknown, cara = "P
 export function useKirim() {
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<GalatKirim | null>(null);
+  // Isian yang salah langsung mendapat fokus, dan pembaca layar membacakan pesannya.
+  useEffect(() => {
+    if (galat?.kolom) (document.querySelector("dialog[open]") ?? document).querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [galat]);
   async function jalankan<T = unknown>(alamat: string, isi: unknown, cara?: string): Promise<T | null> {
     if (sibuk) return null;
     setSibuk(true);

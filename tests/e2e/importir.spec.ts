@@ -53,6 +53,9 @@ test("importir mendaftar, TU mencocokkan nomor, lalu hanya permohonan perusahaan
   await expect(page.getByText("Nyatakan bahwa nomor identitasnya sudah Anda cocokkan.")).toBeVisible();
   await page.getByLabel("sudah saya cocokkan").check();
   await page.getByRole("button", { name: "Aktifkan akun" }).click();
+  await expect(page.getByText("Nyatakan bahwa hubungan orang ini")).toBeVisible();
+  await page.getByLabel("terbukti mewakili").check();
+  await page.getByRole("button", { name: "Aktifkan akun" }).click();
   await expect(page.getByText("Akun aktif. Pemohon diberi tahu lewat email.")).toBeVisible();
   await surat(email, /Akun HARMONI Anda sudah aktif/);
 
@@ -126,6 +129,8 @@ test("importir hanya mengunggah saat data diminta, dan hanya mengunduh PKSI sert
   await ubahStatus(page.request, b.id, [{ dari: "permintaan_data", ke: "pemeriksaan_awal", tanggal: "2026-08-20" }]);
   await masuk(context, DUA);
   expect((await unggah(page.request, b.id, "terlambat.pdf")).status()).toBe(409);
+  await page.goto(`/saya/${b.id}`);
+  await expect(page.getByRole("heading", { name: "Garis jejak" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Unggah data tambahan" })).toHaveCount(0);
   await masuk(context, "pelaksana1");
   await ubahStatus(page.request, b.id, [

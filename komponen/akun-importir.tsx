@@ -5,7 +5,7 @@ import { Bungkus, Galat, sifat } from "./isian";
 import { useKabar } from "./kabar";
 import { useKirim } from "./kirim";
 
-type Calon = { id: string; nama: string; nadine: string };
+type Calon = { id: string; nama: string; email: string | null; nadine: string };
 export function PutuskanAkun({ id, nomor, calon, alasan }: { id: string; nomor: string; calon: Calon[]; alasan: [string, string][] }) {
   const router = useRouter();
   const kabar = useKabar();
@@ -17,17 +17,20 @@ export function PutuskanAkun({ id, nomor, calon, alasan }: { id: string; nomor: 
         onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          if (await jalankan(`/api/importir/pengajuan/${id}/setujui`, { cocok: f.has("cocok"), importir_id: f.getAll("importir_id") })) { kabar({ teks: "Akun aktif. Pemohon diberi tahu lewat email." }); router.push("/importir"); }
+          if (await jalankan(`/api/importir/pengajuan/${id}/setujui`, { cocok: f.has("cocok"), wakil: f.has("wakil"), importir_id: f.getAll("importir_id") })) { kabar({ teks: "Akun aktif. Pemohon diberi tahu lewat email." }); router.push("/importir"); }
         }}
       >
         {calon.length > 0 && (
           <fieldset>
             <legend>Permohonan lama tanpa nomor identitas, dengan nama yang sama</legend>
-            <div>{calon.map((c) => <label key={c.id} className="pilih"><input type="checkbox" name="importir_id" value={c.id} />{c.nama}, ID Nadine {c.nadine}</label>)}</div>
+            <div>{calon.map((c) => <label key={c.id} className="pilih"><input type="checkbox" name="importir_id" value={c.id} /><span>{c.nama}, ID Nadine {c.nadine}{c.email && <><br /><span className="redup kecil">{c.email}</span></>}</span></label>)}</div>
             <p className="redup kecil">Centang hanya bila Anda yakin permohonan itu milik perusahaan ini. Yang tidak dicentang tidak terlihat oleh akun ini.</p>
           </fieldset>
         )}
-        <label className="pilih"><input type="checkbox" name="cocok" />Nomor identitas {nomor} sudah saya cocokkan dengan data kepabeanan</label>
+        <div>
+          <label className="pilih"><input type="checkbox" name="cocok" />Nomor identitas {nomor} sudah saya cocokkan dengan data kepabeanan</label>
+          <label className="pilih"><input type="checkbox" name="wakil" />Orang ini terbukti mewakili perusahaan, misalnya dari surat kuasa atau konfirmasi lewat kontak perusahaan yang tercatat</label>
+        </div>
         <Galat galat={galat} />
         <div><button className="tombol utama" disabled={sibuk}>{sibuk ? "Menyimpan" : "Aktifkan akun"}</button></div>
       </form>

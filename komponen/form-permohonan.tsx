@@ -8,21 +8,25 @@ import { KartuKode } from "./kartu-kode";
 import { bacaForm, useKirim } from "./kirim";
 
 export type AwalPermohonan = Record<string, string | null | undefined>;
-type Hasil = { id: string; id_nadine: string; kode: string | null; terkirim?: boolean };
+type Hasil = { id: string; id_nadine: string; kode: string | null; terkirim?: boolean; asalBelumAda?: boolean };
+const PERUSAHAAN = ["nomor_surat", "tanggal_surat", "tanggal_diterima", "tanggal_lengkap", "seksi", "perusahaan", "alamat", "telepon", "email", "npwp", "nomor_identitas"];
 
 /** Urutan isian mengikuti Lampiran huruf A PMK 194/PMK.04/2016. */
-export function FormPermohonan({ id, awal = {}, centang = {}, hariIni, seksi, adaNpwp }: { id?: string; awal?: AwalPermohonan; centang?: Record<string, boolean>; hariIni: string; seksi: string[]; adaNpwp?: boolean }) {
+export function FormPermohonan({ id, awal: bawaan = {}, centang = {}, hariIni, seksi, adaNpwp }: { id?: string; awal?: AwalPermohonan; centang?: Record<string, boolean>; hariIni: string; seksi: string[]; adaNpwp?: boolean }) {
   const router = useRouter();
   const kabar = useKabar();
   const { sibuk, galat, jalankan } = useKirim();
+  const [awal, setAwal] = useState(bawaan);
   const [jenis, setJenis] = useState(awal.jenis ?? "baru");
   const [contoh, setContoh] = useState(centang.ada_contoh ?? false);
   const [hasil, setHasil] = useState<Hasil | null>(null);
+  const berikutnya = (a: AwalPermohonan) => { setAwal(a); setJenis("baru"); setContoh(false); setHasil(null); scrollTo(0, 0); };
   if (hasil?.kode)
     return (
       <div className="tumpuk">
         <div className="lembar"><KartuKode id_nadine={hasil.id_nadine} kode={hasil.kode} terkirim={hasil.terkirim} /></div>
-        <div className="baris jangan-cetak"><Link className="tombol utama" href={`/permohonan/${hasil.id}`}>Buka permohonan</Link>{!id && <button type="button" className="tombol" onClick={() => setHasil(null)}>Daftarkan permohonan lain</button>}</div>
+        {hasil.asalBelumAda && <p className="peringatan">PKSI yang ditinjau belum tercatat di HARMONI. Nomornya disimpan, dan tertaut sendiri setelah PKSI itu didaftarkan.</p>}
+        <div className="baris jangan-cetak"><Link className="tombol utama" href={`/permohonan/${hasil.id}`}>Buka permohonan</Link>{!id && <><button type="button" className="tombol" onClick={() => berikutnya(awal)}>Daftarkan barang lain dari perusahaan ini</button><button type="button" className="tombol polos" onClick={() => berikutnya(bawaan)}>Daftarkan permohonan lain</button></>}</div>
       </div>
     );
   const s = (nama: string) => ({ nama, galat, defaultValue: awal[nama] ?? "" });
@@ -35,11 +39,14 @@ export function FormPermohonan({ id, awal = {}, centang = {}, hariIni, seksi, ad
         const f = e.currentTarget;
         const d = bacaForm(f);
         const h = await jalankan<Hasil>(id ? `/api/permohonan/${id}` : "/api/permohonan", d, id ? "PUT" : "POST");
-        if (!h) { requestAnimationFrame(() => f.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return; }
-        if (h.kode) { setHasil({ ...h, id_nadine: String(d.id_nadine) }); scrollTo(0, 0); }
+        if (!h) return;
+        if (h.kode) {
+          setAwal(Object.fromEntries(PERUSAHAAN.map((n) => [n, String(d[n] ?? "")])));
+          setHasil({ ...h, id_nadine: String(d.id_nadine) }); scrollTo(0, 0); }
         else { kabar({ teks: "Perbaikan tersimpan." }); router.push(`/permohonan/${id}`); router.refresh(); }
       }}
     >
+      <p className="redup">Wajib diisi: ID Nadine, tanggal diterima, nama perusahaan, dan uraian barang. Sisanya boleh menyusul.</p>
       <fieldset className="lembar">
         <legend>Naskah</legend>
         <div className="kisi">
@@ -48,7 +55,7 @@ export function FormPermohonan({ id, awal = {}, centang = {}, hariIni, seksi, ad
           {jenis === "peninjauan" && <Isian {...s("nomor_pksi_asal")} label="Nomor PKSI yang ditinjau" penuh />}
           <Isian {...s("nomor_surat")} label="Nomor surat permohonan" />
           <Isian {...s("tanggal_surat")} type="date" max={hariIni} label="Tanggal permohonan" />
-          <Isian {...s("tanggal_diterima")} defaultValue={awal.tanggal_diterima ?? hariIni} type="date" max={hariIni} label="Tanggal diterima" />
+          <Isian {...s("tanggal_diterima")} defaultValue={awal.tanggal_diterima || hariIni} type="date" max={hariIni} label="Tanggal diterima" />
           <Isian {...s("tanggal_lengkap")} type="date" max={hariIni} label="Tanggal lengkap" bantu="Kosongkan bila sama dengan tanggal diterima. Hitungan 30 hari kerja memakai tanggal ini." />
           <Bungkus nama="seksi" label="Seksi tujuan" bantu="Boleh kosong bila disposisi belum turun."><select {...sifat("seksi", galat, true)} defaultValue={awal.seksi ?? ""}><option value="">Belum ditentukan</option>{seksi.map((x) => <option key={x}>{x}</option>)}</select></Bungkus>
         </div>

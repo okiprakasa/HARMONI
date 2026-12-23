@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Yakin } from "./form-dialog";
 import { useKabar } from "./kabar";
 import { kirim } from "./kirim";
 
@@ -65,7 +66,7 @@ export function NotifikasiHp({ kunci }: { kunci: string }) {
     <section className="lembar rapat">
       <h2>Notifikasi di perangkat ini</h2>
       {k === "memeriksa" && <p className="redup">Memeriksa.</p>}
-      {k === "tidak_bisa" && <p>Peramban ini tidak mendukung notifikasi, atau HARMONI tidak dibuka lewat HTTPS.</p>}
+      {k === "tidak_bisa" && <p>Peramban ini tidak mendukung notifikasi, atau alamatnya belum aman (HTTPS). Hubungi admin.</p>}
       {k === "ios" && <p>Di iPhone, notifikasi membutuhkan iOS 16.4 ke atas dan HARMONI harus ditambahkan ke Layar Utama. <Link href="/panduan">Lihat caranya</Link>.</p>}
       {k === "ditolak" && <p>Notifikasi diblokir di pengaturan peramban. Izinkan untuk situs ini, lalu muat ulang halaman.</p>}
       {k === "mati" && <><p>Anda akan diberi tahu saat ada berkas baru, status berubah, atau batas waktu mendekat. Isinya hanya kalimat umum.</p><div><button className="tombol utama" type="button" disabled={sibuk} onClick={nyalakan}>{sibuk ? "Mengaktifkan" : "Aktifkan notifikasi"}</button></div>
@@ -78,15 +79,16 @@ export function NotifikasiHp({ kunci }: { kunci: string }) {
           </ol>
           <p className="kecil">Keterangan untuk admin: {sebab}</p>
         </div>}</>}
-      {k === "hidup" && <><p>Notifikasi aktif.</p><div className="baris"><button className="tombol" type="button" disabled={sibuk} onClick={coba}>Kirim notifikasi percobaan</button><button className="tombol polos" type="button" disabled={sibuk} onClick={matikan}>Matikan</button></div></>}
+      {k === "hidup" && <><p>Notifikasi aktif.</p><div className="baris"><button className="tombol" type="button" disabled={sibuk} onClick={coba}>Kirim notifikasi percobaan</button><button className="tombol polos" type="button" disabled={sibuk} onClick={matikan}>Matikan notifikasi</button></div></>}
     </section>
   );
 }
 export function Keluar() {
   const kabar = useKabar();
   const [sibuk, setSibuk] = useState(false);
+  const [tanya, setTanya] = useState(false);
   const keluar = async (semua: boolean) => {
-    if (semua && !confirm("Keluar dari semua perangkat? Anda perlu masuk lagi di setiap perangkat, dan notifikasinya perlu diaktifkan ulang.")) return;
+    sessionStorage.clear();
     setSibuk(true);
     // Perangkat bersama tidak boleh tetap menerima notifikasi orang yang sudah keluar.
     const l = await navigator.serviceWorker?.getRegistration().then((r) => r?.pushManager?.getSubscription()).catch(() => null);
@@ -100,8 +102,9 @@ export function Keluar() {
     <div className="rapat">
       <div className="baris">
         <button type="button" className="tombol" disabled={sibuk} onClick={() => keluar(false)}>Keluar</button>
-        <button type="button" className="tombol polos" disabled={sibuk} onClick={() => keluar(true)}>Keluar dari semua perangkat</button>
+        <button type="button" className="tombol polos" disabled={sibuk} onClick={() => setTanya(true)}>Keluar dari semua perangkat</button>
       </div>
+      <Yakin buka={tanya} tutup={() => setTanya(false)} judul="Keluar dari semua perangkat" tanya="Anda perlu masuk lagi di setiap perangkat, dan notifikasinya perlu diaktifkan ulang." sibuk={sibuk} kerjakan={() => void keluar(true)} />
       <p className="redup kecil">Pakai pilihan kedua bila HP hilang atau Anda lupa keluar di komputer lain.</p>
     </div>
   );

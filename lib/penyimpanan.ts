@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 
@@ -8,6 +8,8 @@ export interface Penyimpanan {
   simpan(kunci: string, isi: Buffer): Promise<void>;
   baca(kunci: string): Promise<Buffer>;
   alir(kunci: string): ReadableStream;
+  /** Hanya untuk berkas yang pencatatannya gagal. Dokumen yang sudah tercatat tidak pernah dihapus. */
+  hapus(kunci: string): Promise<void>;
 }
 
 const akar = () => path.resolve(/* turbopackIgnore: true */ process.env.FOLDER_BERKAS ?? "./penyimpanan");
@@ -21,6 +23,7 @@ export const penyimpanan: Penyimpanan = {
     await mkdir(path.dirname(jalur(kunci)), { recursive: true });
     await writeFile(jalur(kunci), isi, { mode: 0o600, flag: "wx" });
   },
+  hapus: (kunci) => rm(jalur(kunci), { force: true }),
   baca: (kunci) => readFile(jalur(kunci)),
   alir: (kunci) => Readable.toWeb(createReadStream(jalur(kunci))) as ReadableStream,
 };

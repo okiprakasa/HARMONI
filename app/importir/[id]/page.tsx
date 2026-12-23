@@ -23,8 +23,8 @@ export default async function Pengajuan({ params }: { params: Promise<{ id: stri
       {menunggu ? (
         <>
           {ada && <p className={ada.nama === a.perusahaan ? "peringatan" : "peringatan keras"}>Nomor ini sudah terdaftar atas nama <strong>{ada.nama}</strong> dengan {ada._count.pengguna} akun. Akun baru akan melihat permohonan yang sama.</p>}
-          <section className="lembar"><h2>Permohonan dengan nomor yang sama</h2>{nomor.length ? <ul className="polosan">{nomor.map((x) => <li key={x.id}>{x.nama}<div className="redup kecil">ID Nadine {nadine(x) || "tidak ada yang berlaku"}</div></li>)}</ul> : <p className="redup">Belum ada permohonan baru yang memakai nomor ini.</p>}{nomor.length > 0 && <p className="redup kecil" style={{ marginTop: 12 }}>Permohonan ini langsung terlihat setelah akun aktif.</p>}</section>
-          <PutuskanAkun id={id} nomor={a.nomor_identitas} calon={nama.map((x) => ({ id: x.id, nama: x.nama, nadine: nadine(x) }))} alasan={Object.entries(ALASAN_TOLAK)} />
+          <section className="lembar"><h2>Permohonan dengan nomor yang sama</h2>{nomor.length ? <ul className="polosan">{nomor.map((x) => <li key={x.id}>{x.nama}<div className="redup kecil">ID Nadine {nadine(x) || "tidak ada yang berlaku"}{x.email && `, email ${x.email}`}</div></li>)}</ul> : <p className="redup">Belum ada permohonan baru yang memakai nomor ini.</p>}{nomor.length > 0 && <p className="redup kecil" style={{ marginTop: 12 }}>Permohonan ini langsung terlihat setelah akun aktif. Bandingkan emailnya dengan email pengaju.</p>}</section>
+          <PutuskanAkun id={id} nomor={a.nomor_identitas} calon={nama.map((x) => ({ id: x.id, nama: x.nama, email: x.email, nadine: nadine(x) }))} alasan={Object.entries(ALASAN_TOLAK)} />
         </>
       ) : <p>Pengajuan ini sudah {a.status === "disetujui" ? "disetujui" : `ditolak. Alasan: ${a.alasan}`}</p>}
       <p><Link href="/importir">Kembali ke halaman Importir</Link></p>

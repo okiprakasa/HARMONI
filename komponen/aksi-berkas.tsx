@@ -6,10 +6,11 @@ import { Bungkus, Galat, Isian, sifat } from "./isian";
 import { KartuKode } from "./kartu-kode";
 import { useKirim } from "./kirim";
 
+type KodeBaru = { id_nadine: string; kode: string; terkirim?: boolean };
 export function BuatKode({ id }: { id: string }) {
   const [buka, setBuka] = useState(false);
   const { sibuk, galat, jalankan } = useKirim();
-  const [kode, setKode] = useState<{ id_nadine: string; kode: string } | null>(null);
+  const [kode, setKode] = useState<KodeBaru | null>(null);
   if (kode) return <div className="lembar"><KartuKode {...kode} /></div>;
   return (
     <>
@@ -17,10 +18,10 @@ export function BuatKode({ id }: { id: string }) {
       <Dialog buka={buka} tutup={() => setBuka(false)} judul="Buat kode verifikasi baru">
         <div className="tumpuk">
           <h2>Buat kode verifikasi baru</h2>
-          <p>Kode lama langsung tidak berlaku. Pastikan yang meminta adalah pemohon atau kuasanya.</p>
+          <p>Kode lama langsung tidak berlaku. Pastikan yang meminta adalah pemohon atau kuasanya. Kode baru juga dikirim ke email pemohon bila alamatnya tercatat.</p>
           <Galat galat={galat} />
           <div className="baris">
-            <button type="button" className="tombol utama" disabled={sibuk} onClick={async () => { const h = await jalankan<{ id_nadine: string; kode: string }>(`/api/permohonan/${id}/kode`, {}); if (h) { setBuka(false); setKode(h); } }}>Buat kode baru</button>
+            <button type="button" className="tombol utama" disabled={sibuk} onClick={async () => { const h = await jalankan<KodeBaru>(`/api/permohonan/${id}/kode`, {}); if (h) { setBuka(false); setKode(h); } }}>Buat kode baru</button>
             <button type="button" className="tombol" onClick={() => setBuka(false)}>Tutup</button>
           </div>
         </div>
@@ -29,11 +30,11 @@ export function BuatKode({ id }: { id: string }) {
   );
 }
 
-export function Bagikan({ id, pelaksana, kini }: { id: string; pelaksana: { id: string; nama: string; aktif: number }[]; kini: string | null }) {
+export function Bagikan({ id, pelaksana, kini, untuk }: { id: string; untuk?: string; pelaksana: { id: string; nama: string; aktif: number }[]; kini: string | null }) {
   return (
     <FormDialog
       alamat={`/api/permohonan/${id}/bagikan`} tombol={kini ? "Ganti pelaksana" : "Bagikan berkas"} judul="Bagikan berkas" simpan="Simpan pelaksana" berhasil="Berkas sudah dibagikan."
-      gaya={kini ? "tombol polos" : "tombol"}
+      gaya={kini ? "tombol polos" : "tombol"} untuk={untuk}
       anak={(g) => (
         <Bungkus nama="pelaksana_id" label="Pelaksana" galat={g} bantu="Angka menunjukkan berkas yang sedang dikerjakan.">
           <select {...sifat("pelaksana_id", g, true)} defaultValue={kini ?? ""}>
@@ -76,16 +77,34 @@ export function TambahRujukan({ id }: { id: string }) {
   );
 }
 
-export function UnggahDokumen({ id, jenis, maks, utama }: { id: string; jenis?: [string, string][]; maks: number; utama?: boolean }) {
+export function UnggahDokumen({ id, jenis, maks, utama, nama = "Unggah dokumen", untuk }: { id: string; jenis?: [string, string][]; maks: number; utama?: boolean; nama?: string; untuk?: string }) {
   return (
     <FormDialog
-      berkas alamat={`/api/permohonan/${id}/dokumen`} tombol={utama ? "Unggah data tambahan" : "Unggah dokumen"} judul={utama ? "Unggah data tambahan" : "Unggah dokumen"} gaya={utama ? "tombol utama" : "tombol"} simpan={utama ? "Unggah data tambahan" : "Unggah dokumen"} berhasil="Dokumen terunggah dan sedang dipindai antivirus."
+      berkas alamat={`/api/permohonan/${id}/dokumen`} tombol={nama} judul={nama} simpan={nama} untuk={untuk} gaya={utama ? "tombol utama" : "tombol"} berhasil="Dokumen terunggah dan sedang dipindai antivirus."
       anak={(g) => (
         <>
-          {jenis && <Bungkus nama="jenis" label="Jenis dokumen" galat={g}><select {...sifat("jenis", g)}>{jenis.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Bungkus>}
-          <Isian nama="berkas" type="file" label="Berkas" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" galat={g} bantu={`PDF, DOCX, XLSX, JPG, atau PNG. Paling besar ${maks} MB.`} />
+          {jenis && (jenis.length > 1 ? <Bungkus nama="jenis" label="Jenis dokumen" galat={g}><select {...sifat("jenis", g)}>{jenis.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Bungkus> : <input type="hidden" name="jenis" value={jenis[0]![0]} />)}
+          <Isian nama="berkas" type="file" multiple label="Berkas" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" galat={g} bantu={`Bisa memilih beberapa sekaligus. PDF, DOCX, XLSX, JPG, atau PNG, paling besar ${maks} MB per berkas.`} />
         </>
       )}
+    />
+  );
+}
+
+export function PerbaikiNomor({ id, riwayat_id, nomor }: { id: string; riwayat_id: string; nomor: string }) {
+  return (
+    <FormDialog
+      alamat={`/api/permohonan/${id}/nomor`} cara="PUT" tetap={{ riwayat_id }} tombol="Perbaiki nomor" untuk={nomor} judul="Perbaiki nomor" simpan="Simpan nomor" berhasil="Nomor diperbaiki." gaya="tombol polos"
+      anak={(g) => <Isian nama="nomor" label="Nomor yang benar" defaultValue={nomor} autoComplete="off" galat={g} bantu="Nomor lama tetap tercatat di log audit. Pemohon tidak dikabari." />}
+    />
+  );
+}
+
+export function CatatHardcopy({ id, hariIni, awal }: { id: string; hariIni: string; awal: string | null }) {
+  return (
+    <FormDialog
+      alamat={`/api/permohonan/${id}/hardcopy`} tombol={awal ? "Ubah tanggal hardcopy" : "Catat hardcopy"} judul="Hardcopy permohonan" simpan="Simpan tanggal hardcopy" berhasil="Tanggal hardcopy tersimpan." gaya="tombol polos"
+      anak={(g) => <Isian nama="tanggal" type="date" max={hariIni} label="Tanggal hardcopy diterima" defaultValue={awal ?? hariIni} galat={g} />}
     />
   );
 }

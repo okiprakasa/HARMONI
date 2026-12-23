@@ -1,6 +1,7 @@
 import { catatAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { Galat } from "@/lib/galat";
+import { bacaFormulir } from "@/lib/isi-permintaan";
 import { imporExcel } from "@/lib/layanan/impor";
 import { jawabGalat, periksaAsal } from "@/lib/rute";
 import { ambilPengguna } from "@/lib/sesi";
@@ -11,8 +12,7 @@ export async function POST(req: Request) {
     const p = await ambilPengguna();
     if (!p) throw new Galat("Sesi Anda sudah berakhir. Masuk kembali untuk melanjutkan.", 401);
     if (p.peran !== "tu") throw new Galat("Hanya TU yang bisa mengimpor data awal.", 403);
-    if (Number(req.headers.get("content-length") ?? 0) > 5_300_000) throw new Galat("Berkas Excel lebih besar dari 5 MB. Bagi menjadi beberapa berkas.", 413);
-    const f = await req.formData();
+    const f = await bacaFormulir(req, 5);
     const berkas = f.get("berkas");
     if (!(berkas instanceof File) || !berkas.size) throw new Galat("Berkas Excel belum dipilih.", 422, "berkas");
     const simpan = f.get("simpan") === "ya";

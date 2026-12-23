@@ -8,6 +8,7 @@ import { kabariPegawai } from "@/lib/notifikasi";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
 import type { PenggunaSesi } from "@/lib/sesi";
 import { hariIni, isi, keDate, tglPanjang } from "@/lib/waktu";
+import { kasiUntuk } from "./penerima";
 import { simpanFaq, type IsianFaq } from "./faq";
 import { transaksi } from "./permohonan";
 import { opsional, wajib } from "./skema";
@@ -29,13 +30,6 @@ export const namaTiket = (t: { nomor: number }) => `T-${t.nomor}`;
 export const lewatTarget = (t: Tiket, pada = hariIni()) => t.status === "menunggu" && !t.dijawab_pada && isi(t.batas) < pada;
 /** Petugas piketnya, atau Kasi. */
 export const bolehMenjawab = (p: PenggunaSesi, t: Tiket) => t.status !== "selesai" && (p.peran === "kasi" || (p.peran === "pelaksana" && t.petugas_id === p.id));
-
-/** Kasi seksi yang bersangkutan. Bila tidak ada, semua Kasi. */
-async function kasiUntuk(k: Koneksi, seksi: string | null | undefined): Promise<string[]> {
-  const semua = await k.pengguna.findMany({ where: { peran: "kasi", aktif: true }, select: { id: true, seksi: true } });
-  const cocok = semua.filter((x) => seksi && x.seksi === seksi);
-  return (cocok.length ? cocok : semua).map((x) => x.id);
-}
 
 /** Petugas yang masih aktif, atau Kasi bila tiketnya tidak dipegang siapa pun. */
 async function penerima(k: Koneksi, t: { petugas_id: string | null; permohonan_id: string | null }): Promise<string[]> {

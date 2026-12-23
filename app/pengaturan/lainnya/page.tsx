@@ -25,9 +25,9 @@ export default async function Lainnya() {
       <h2>Tanya analis</h2>
       <FormPengaturan kunci="tiket" hariIni={h} susun="ya"><Isian nama="target_jawab_hari" type="number" label="Target jawaban pertama (hari kerja)" defaultValue={t.target_jawab_hari} bantu="Tiket yang lewat target naik ke Kasi." /></FormPengaturan>
       <h2>Lacak publik</h2>
-      <FormPengaturan kunci="lacak" hariIni={h} susun="ya"><div className="kisi"><Isian nama="jendela_menit" type="number" label="Jendela waktu (menit)" defaultValue={l.jendela_menit} /><Isian nama="per_ip" type="number" label="Percobaan per alamat IP" defaultValue={l.per_ip} /><Isian nama="per_id" type="number" label="Percobaan per ID Nadine" defaultValue={l.per_id} /></div></FormPengaturan>
+      <FormPengaturan kunci="lacak" hariIni={h} susun="ya"><div className="kisi"><Isian nama="jendela_menit" type="number" label="Percobaan dihitung dalam (menit)" defaultValue={l.jendela_menit} /><Isian nama="per_ip" type="number" label="Percobaan per alamat IP" defaultValue={l.per_ip} /><Isian nama="per_id" type="number" label="Percobaan per ID Nadine" defaultValue={l.per_id} /></div></FormPengaturan>
       <h2>Berkas</h2>
-      <FormPengaturan kunci="berkas" hariIni={h} susun="ya"><Isian nama="maks_mb" type="number" label="Ukuran paling besar (MB)" defaultValue={b.maks_mb} /></FormPengaturan>
+      <FormPengaturan kunci="berkas" hariIni={h} susun="ya"><div className="kisi"><Isian nama="maks_mb" type="number" label="Ukuran paling besar per berkas (MB)" defaultValue={b.maks_mb} /><Isian nama="maks_importir_mb" type="number" label="Jumlah unggahan importir per permohonan (MB)" defaultValue={b.maks_importir_mb ?? 200} /></div></FormPengaturan>
     </div>
   );
 }

@@ -2,13 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { catatAudit } from "@/lib/audit";
 import { db, type Koneksi, type Prisma } from "@/lib/db";
 import { Galat } from "@/lib/galat";
-import { kabariPegawai } from "@/lib/notifikasi";
 import { ambilPengaturan } from "@/lib/pengaturan";
 import { penyimpanan } from "@/lib/penyimpanan";
 import type { PenggunaSesi } from "@/lib/sesi";
 import { JENIS_DOKUMEN, KLASBAR, SELESAI } from "@/lib/status";
+import { hariIni } from "@/lib/waktu";
 import type { dokumen } from "@/lib/generated/prisma/client";
 import { milikPerusahaan, permintaanAktif } from "./importir";
+import { kabariSemua, pemegang, semuaPeran } from "./penerima";
 import { pegangBerkas, transaksi } from "./permohonan";
 
 const TIPE: Record<string, { mime: string; cocok: (b: Buffer) => boolean }> = {
@@ -33,7 +34,7 @@ export async function unggah(p: PenggunaSesi, permohonan_id: string, jenis: stri
   if (importir) await pastikanDiminta(db, p, permohonan_id);
   const boleh = importir || (p.peran === "tu" ? DOKUMEN_TU.includes(jenis) : pegangBerkas(p, b));
   if (!boleh) throw new Galat("Anda tidak berhak menambah dokumen jenis ini pada berkas ini.", 403);
-  const { maks_mb } = await ambilPengaturan("berkas");
+  const { maks_mb, maks_importir_mb = 200 } = await ambilPengaturan("berkas");
   if (!berkas.size) throw new Galat("Berkas kosong. Pilih berkas lain.", 422);
   if (berkas.size > maks_mb * 1_048_576) throw new Galat(`Berkas lebih besar dari ${maks_mb} MB. Perkecil ukurannya lalu unggah lagi.`, 413);
   const akhiran = berkas.name.split(".").at(-1)?.toLowerCase().replace("jpeg", "jpg") ?? "";
@@ -42,6 +43,11 @@ export async function unggah(p: PenggunaSesi, permohonan_id: string, jenis: stri
   if (!tipe?.cocok(isi)) throw new Galat("Jenis berkas tidak diterima. Gunakan PDF, DOCX, XLSX, JPG, atau PNG.", 415);
   const hash = createHash("sha256").update(isi).digest("hex");
   if (await db.dokumen.findFirst({ where: { permohonan_id, hash, dibatalkan_pada: null, ...(importir && { pemilik_id: p.id }) } })) throw new Galat("Berkas yang sama sudah diunggah pada permohonan ini.", 409);
+  if (importir) {
+    // Unggahan yang ditarik tetap tersimpan, jadi ikut dihitung.
+    const { _sum } = await db.dokumen.aggregate({ where: { permohonan_id, jenis: "data_tambahan" }, _sum: { ukuran: true } });
+    if ((_sum.ukuran ?? 0) + isi.length > maks_importir_mb * 1_048_576) throw new Galat(`Unggahan untuk permohonan ini sudah mencapai ${maks_importir_mb} MB. Hubungi petugas PTSP untuk menyampaikan sisanya.`, 413);
+  }
   const kunci_simpan = randomUUID();
   await penyimpanan.simpan(kunci_simpan, isi);
   return transaksi(async (k) => {
@@ -53,9 +59,12 @@ export async function unggah(p: PenggunaSesi, permohonan_id: string, jenis: stri
     const d = await k.dokumen.create({
       data: { permohonan_id, jenis, nama_berkas: berkas.name.slice(-200), tipe: tipe.mime, ukuran: isi.length, hash, kunci_simpan, pemilik_id: p.id, dicatat_di_nadine: !importir },
     });
-    if (importir && b.pelaksana_id) await kabariPegawai(k, b.pelaksana_id, { judul: "Data tambahan", isi: `Pemohon mengunggah data tambahan pada permohonan ${b.id_nadine}. Buka HARMONI untuk melihatnya.`, permohonan_id });
+    if (importir) await kabariSemua(k, [...(await pemegang(k, b)), ...(await semuaPeran(k, "tu"))], { judul: "Data tambahan", isi: `Pemohon mengunggah data tambahan pada permohonan ${b.id_nadine}. Buka HARMONI untuk melihatnya.`, permohonan_id, kunci_unik: `unggahan:${permohonan_id}:${hariIni()}` });
     await catatAudit(k, p, "Mengunggah dokumen", "dokumen", d.id, null, { permohonan_id, jenis, ukuran: d.ukuran });
     return d;
+  }).catch(async (e: unknown) => {
+    await penyimpanan.hapus(kunci_simpan).catch(() => {});
+    throw e;
   });
 }
 
@@ -75,7 +84,9 @@ export async function dokumenTerlihat(p: PenggunaSesi): Promise<Prisma.dokumenWh
     };
   }
   const jenis = await jenisDokumenTerlihat(p);
-  return jenis.length ? { dibatalkan_pada: null, jenis: { in: jenis } } : null;
+  if (!jenis.length) return null;
+  // Konsep keputusan yang belum terbit tidak pernah terbuka untuk PTSP.
+  return { dibatalkan_pada: null, jenis: { in: jenis }, ...(p.peran === "ptsp" && { NOT: { jenis: "pksi", permohonan: { status: { notIn: SELESAI } } } }) };
 }
 
 /** Berkas yang belum lolos pindai hanya bisa dibuka pengunggahnya. Yang terinfeksi tidak bisa dibuka siapa pun. */

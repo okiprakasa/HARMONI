@@ -20,7 +20,7 @@ export type Pengaturan = {
   kolom_tampil: KolomTampil;
   masuk: { domain_pegawai: string[]; otp_menit: number; otp_percobaan: number; sesi_jam: number };
   lacak: { jendela_menit: number; per_ip: number; per_id: number };
-  berkas: { maks_mb: number };
+  berkas: { maks_mb: number; maks_importir_mb?: number };
   tiket: { target_jawab_hari: number };
   notifikasi: { push: boolean; email: boolean; telegram?: boolean; tunda_detik: number };
 };
@@ -45,9 +45,9 @@ export async function ambilLibur(k: Koneksi = db): Promise<Set<string>> {
   return new Set((await k.hari_libur.findMany({ select: { tanggal: true } })).map((h) => isi(h.tanggal)));
 }
 
-/** Tahun berjalan dan tahun depan yang belum punya hari libur. */
+/** Tahun berjalan dan tahun depan yang daftar liburnya belum dinyatakan lengkap oleh admin. */
 export async function tahunLiburKosong(): Promise<number[]> {
   const tahun = Number(hariIni().slice(0, 4));
-  const libur = [...(await ambilLibur())];
-  return [tahun, tahun + 1].filter((t) => !libur.some((l) => l.startsWith(`${t}-`)));
+  const lengkap = new Set((await db.tahun_libur.findMany()).map((t) => t.tahun));
+  return [tahun, tahun + 1].filter((t) => !lengkap.has(t));
 }

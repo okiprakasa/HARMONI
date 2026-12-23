@@ -6,7 +6,7 @@ export async function kirimEmail(ke: string, subjek: string, teks: string) {
   pengirim ??= nodemailer.createTransport({
     host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT ?? 25),
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-    connectionTimeout: 10_000, greetingTimeout: 10_000,
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000,
   });
   await pengirim.sendMail({
     from: process.env.EMAIL_PENGIRIM, to: ke, subject: subjek,

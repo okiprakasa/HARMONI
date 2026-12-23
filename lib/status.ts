@@ -62,7 +62,7 @@ export const milikTu = (s: Status) => s === "terdaftar" || s === "dalam_disposis
 /** Nama tombol untuk pindah ke suatu status. */
 export function namaLangkah(ke: Status, dari: Status): string {
   if (dari === "permintaan_data" && ke === "pemeriksaan_awal") return "Nyatakan data lengkap";
-  if ((dari === "reviu" || dari === "persetujuan_direktur") && ke === "penyusunan_kajian") return "Kembalikan ke penyusunan kajian";
+  if (kembali(ke, dari)) return "Kembalikan ke penyusunan kajian";
   const nama: Partial<Record<Status, string>> = {
     dalam_disposisi: "Catat disposisi",
     diterima_pelaksana: "Terima berkas",
@@ -79,10 +79,13 @@ export function namaLangkah(ke: Status, dari: Status): string {
   return nama[ke] ?? STATUS[ke].nama;
 }
 
+/** Atasan mengembalikan berkas. Alasannya wajib ditulis. */
+export const kembali = (ke: Status, dari: Status) => (dari === "reviu" || dari === "persetujuan_direktur") && ke === "penyusunan_kajian";
+
 /** Status yang wajib disertai data. Selain ini bisa disimpan dengan satu ketukan. */
 export const perluIsian = (ke: Status, dari: Status): boolean =>
   ["permintaan_data", "uji_lab", "hasil_lab", "terbit", "ditolak"].includes(ke) ||
-  (dari === "permintaan_data" && ke === "pemeriksaan_awal");
+  (dari === "permintaan_data" && ke === "pemeriksaan_awal") || kembali(ke, dari);
 
 export const NAMA_PERAN: Record<Peran, string> = {
   tu: "TU Dirtek",

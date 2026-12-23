@@ -16,7 +16,11 @@ export default async function Akun() {
       <section className="lembar"><h2>{p.nama}</h2><dl className="data"><dt>Email</dt><dd>{p.email.split("@")[0]}<wbr />@{p.email.split("@")[1]}</dd><dt>Peran</dt><dd>{NAMA_PERAN[p.peran]}</dd>{usaha && <><dt>Perusahaan</dt><dd>{usaha.nama}</dd></>}{p.seksi && <><dt>Seksi</dt><dd>{p.seksi}</dd></>}</dl></section>
       <NotifikasiHp kunci={process.env.VAPID_PUBLIC_KEY ?? ""} />
       {(siap || tg?.chat_id) && <Telegram terhubung={Boolean(tg?.chat_id)} />}
-      <p>{p.peran === "kasubdit" && <><Link href="/tiket">Tanya analis</Link>. </>}<Link href="/faq">FAQ</Link>. <Link href="/panduan">Panduan pasang di HP</Link>.{["pelaksana", "kasi", "kasubdit"].includes(p.peran) && <> <Link href="/faq/kelola">Kelola FAQ</Link>.</>}</p>
+      <ul className="daftar">
+        {([["/tiket", "Tanya analis", ["kasubdit"]], ["/faq/kelola", "Kelola FAQ", ["pelaksana", "kasi", "kasubdit"]], ["/faq", "FAQ", null], ["/panduan", "Panduan pasang di HP", null]] as const)
+          .filter(([, , peran]) => !peran || (peran as readonly string[]).includes(p.peran))
+          .map(([ke, nama]) => <li key={ke}><Link className="butir satu-kolom" href={ke}>{nama}</Link></li>)}
+      </ul>
       <Keluar />
       <p className="redup kecil">HARMONI versi {versi}</p>
     </div>
