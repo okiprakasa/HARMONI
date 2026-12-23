@@ -22,6 +22,8 @@ describe("tag dari aturan", () => {
     expect(nilai(t, "nomor_pksi")).toEqual(["PKSI-CTH-01/2026"]);
     expect(nilai(t, "shpib")).toEqual(["SHPIB-CTH-02/2026"]);
     expect(nilai(t, "kumhs").sort()).toEqual(["KUMHS 1", "KUMHS 2(a)", "KUMHS 3(b)", "KUMHS 6"]);
+    expect(nilai("Ditetapkan berdasarkan KUMHS 1 dan 6. Kadar 6.5% tidak dihitung.", "kumhs").sort()).toEqual(["KUMHS 1", "KUMHS 6"]);
+    expect(nilai("KUMHS 1 dan 6.5% gula", "kumhs")).toEqual(["KUMHS 1"]);
     expect(nilai("Penetapan Klasifikasi Sebelum Impor\nNomor: KEP-12/BC.02/2026", "nomor_pksi")).toEqual(["KEP-12/BC.02/2026"]);
     expect(nilai("Permohonan PKSI ini memakai KUMHS 1 dan 6 dengan kadar 5%", "nomor_pksi")).toEqual([]);
   });

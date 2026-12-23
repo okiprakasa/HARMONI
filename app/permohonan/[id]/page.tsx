@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Bagikan, BatalkanPendaftaran, BuatKode, CatatContoh, CatatHardcopy, PerbaikiNomor, TambahRujukan, UnggahDokumen } from "@/komponen/aksi-berkas";
+import { BuatLembar } from "@/komponen/aksi-pustaka";
 import { DaftarDokumen } from "@/komponen/daftar-dokumen";
 import { GarisJejak } from "@/komponen/garis-jejak";
 import { RincianLuar } from "@/komponen/rincian-luar";
+import { DaftarKajian } from "@/komponen/kotak-pustaka";
 import { PindahStatus, UrungkanStatus } from "@/komponen/status";
 import { kalimatBatas, Tanda } from "@/komponen/tanda";
 import { db } from "@/lib/db";
@@ -12,6 +14,7 @@ import { dekripsi } from "@/lib/kripto";
 import { dokumenTerlihat } from "@/lib/layanan/dokumen";
 import { bolehUrungkan, hitungan, langkahUntuk, pegangBerkas, SERTA } from "@/lib/layanan/permohonan";
 import { pelaksanaSeksi } from "@/lib/layanan/seksi";
+import { bolehMenulis, serupaPermohonan } from "@/lib/layanan/kajian";
 import { saringLuar } from "@/lib/layanan/tampil";
 import { namaTiket, PERAN_TIKET } from "@/lib/layanan/tiket";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
@@ -26,12 +29,12 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const b = await db.permohonan.findUnique({
-    where: { id }, include: { ...SERTA, importir: { include: { perusahaan: { select: { nama: true } } } }, barang_contoh: true, rujukan: true, asal: { select: { id: true, nomor_pksi: true } }, peninjauan: { where: { dibatalkan_pada: null }, select: { id: true, id_nadine: true } } },
+    where: { id }, include: { ...SERTA, importir: { include: { perusahaan: { select: { nama: true } } } }, barang_contoh: true, rujukan: true, kajian: { select: { id: true } }, asal: { select: { id: true, nomor_pksi: true } }, peninjauan: { where: { dibatalkan_pada: null }, select: { id: true, id_nadine: true } } },
   });
   if (!b) notFound();
   const libur = await ambilLibur();
   const saring = await dokumenTerlihat(p);
-  const dokumen = saring ? await db.dokumen.findMany({ where: { permohonan_id: id, ...saring }, orderBy: { diunggah_pada: "asc" } }) : [];
+  const dokumen = saring ? await db.dokumen.findMany({ where: { permohonan_id: id, ...saring }, orderBy: { diunggah_pada: "asc" }, omit: { teks: true } }) : [];
   const daftarDokumen = dokumen.length > 0 && <DaftarDokumen dokumen={dokumen} id={p.id} bisaTarik={(d) => d.pemilik_id === p.id && !b.dibatalkan_pada} internal={p.peran !== "ptsp"} />;
 
   if (p.peran === "ptsp") {
@@ -59,13 +62,14 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   const tu = p.peran === "tu" && !batal;
   const langkah = batal ? [] : langkahUntuk(p, b);
   const selesai = sudahSelesai(b.status);
-  const [riwayat, aturan, { maks_mb }, pelaksana, notif, tiket] = await Promise.all([
+  const [riwayat, aturan, { maks_mb }, pelaksana, notif, tiket, mirip] = await Promise.all([
     db.riwayat_status.findMany({ where: { permohonan_id: id }, orderBy: { urutan: "asc" }, include: { pelaku: { select: { nama: true } } } }),
     b.versi_aturan_jam ? db.pengaturan.findUnique({ where: { id: b.versi_aturan_jam } }) : null,
     ambilPengaturan("berkas"),
     p.peran === "kasi" ? pelaksanaSeksi(p.seksi) : [],
     db.notifikasi.findMany({ where: { permohonan_id: id, kanal: "email" }, orderBy: { dibuat_pada: "desc" }, take: 5 }),
     PERAN_TIKET.includes(p.peran) ? db.tiket.findMany({ where: { permohonan_id: id }, orderBy: { nomor: "desc" }, select: { id: true, nomor: true, topik: true } }) : [],
+    p.peran === "tu" ? [] : serupaPermohonan(b),
   ]);
   const surat = (r: (typeof riwayat)[number]) => {
     const d = b.permintaan_data.find((x) => x.riwayat_id === r.id), u = b.uji_lab.find((x) => x.riwayat_id === r.id), s = b.uji_lab.find((x) => x.riwayat_selesai_id === r.id);
@@ -162,6 +166,13 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
             <dl className="data">{pokok.filter(([, v]) => v).map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             {tu && <div className="baris" style={{ marginTop: 12 }}><Link className="tombol polos" href={`/permohonan/${id}/perbaiki`}>Perbaiki data</Link><CatatHardcopy id={id} hariIni={hariIni()} awal={isiAtauNull(b.tanggal_hardcopy)} /><BatalkanPendaftaran id={id} /></div>}
           </section>
+          {p.peran !== "tu" && !batal && (
+            <section className="rapat">
+              <h2>Kajian serupa di pustaka</h2>
+              {mirip.length > 0 ? <DaftarKajian isi={mirip} banding={b.kajian?.id} /> : <p className="lembar redup">Belum ada kajian yang serupa.</p>}
+              <div>{b.kajian ? <Link href={`/pustaka/${b.kajian.id}`}>Buka lembar kajian permohonan ini</Link> : bolehMenulis(p) && <BuatLembar permohonan_id={id} />}</div>
+            </section>
+          )}
           {notif.length > 0 && (
             <section className="lembar">
               <h2>Email ke pemohon</h2>

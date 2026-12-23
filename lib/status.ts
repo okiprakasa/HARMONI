@@ -104,6 +104,8 @@ export const digitPos = (s: string) => s.replace(/\D/g, "");
 export const tampilPos = (s: string | null) =>
   s && s.length === 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : s;
 
+/** Jenis yang hanya ada di pustaka, ditebak dari isinya saat dibaca. */
+export const JENIS_ARSIP: Record<string, string> = { arsip: "Berkas arsip" };
 export const JENIS_DOKUMEN: Record<string, string> = {
   permohonan: "Permohonan",
   lampiran: "Lampiran permohonan",

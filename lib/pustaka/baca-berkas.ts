@@ -24,6 +24,7 @@ export async function bacaTeks(isi: Buffer, tipe: string, maksHalaman: number): 
     const bagian = bukaZip(isi, /^word\/(?:document|header\d*|footer\d*|footnotes|endnotes)\.xml$/);
     return { teks: rapi(bagian.map((b) => lepasXml(b.toString("utf8"))).join("\n")), ocr: false };
   }
+  if (tipe.includes("spreadsheetml")) return { teks: rapi(bukaZip(isi, "xl/sharedStrings.xml").map((b) => lepasXml(b.toString("utf8").replace(/<\/si>/g, "\n"))).join("\n")), ocr: false };
   const folder = await mkdtemp(path.join(tmpdir(), "harmoni-baca-"));
   try {
     const asal = path.join(folder, "asal");

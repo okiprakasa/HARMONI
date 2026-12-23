@@ -1,6 +1,9 @@
 // Data contoh. Semua nama, nomor, dan alamat di berkas ini fiktif.
 import { db } from "@/lib/db";
 import { daftarkan, pindahStatus, transaksi } from "@/lib/layanan/permohonan";
+import { kajianDariPermohonan, simpanKajian, skemaKajian, ubahKeadaan } from "@/lib/layanan/kajian";
+import { putuskanRingkasan, sidikRingkasan, simpanRingkasan, skemaRingkasan } from "@/lib/layanan/ringkasan";
+import { simpanCatatan, simpanRujukan, skemaCatatan, skemaRujukan } from "@/lib/layanan/sumber";
 import { buatTiket, balasTiket } from "@/lib/layanan/tiket";
 import { hariKerjaMulai, tambahHariKerja } from "@/lib/hari-kerja";
 import { ambilLibur } from "@/lib/pengaturan";
@@ -90,5 +93,42 @@ const pemegang = await db.tiket.findUniqueOrThrow({ where: { id: terjawab } });
 const penjawab = Object.values(orang).find((x) => x.id === pemegang.petugas_id)!;
 await transaksi((k) => balasTiket(k, terjawab, "Ya, bisa dikirim lewat pos. Cantumkan ID Nadine permohonan pada kemasan supaya mudah dicocokkan.", penjawab));
 await tanya("Perkembangan permohonan", "Pemohon menanyakan apakah hasil uji lab sudah diterima untuk permohonan ini.", "90001242");
+// Pustaka: kajian yang berlaku, kedaluwarsa, dan diganti
+const isiKajian = (d: object) => skemaKajian.parse(d);
+const lembar = async (id_nadine: string, d: object) => {
+  const b = await db.permohonan.findFirstOrThrow({ where: { id_nadine } });
+  const { id } = await transaksi((k) => kajianDariPermohonan(k, b.id, orang.pelaksana1!));
+  await transaksi((k) => simpanKajian(k, id, isiKajian({ nama_barang: b.nama_barang, diperiksa: true, ...d }), orang.pelaksana1!));
+  return id;
+};
+const susu = await lembar("90001234", {
+  bentuk: "cair", komposisi: "Susu skim 12%, lemak nabati 8%, gula 6%, air", fungsi: "Bahan minuman, dicampur kopi atau teh", proses: "Pencampuran, homogenisasi, dan sterilisasi", kemasan: "Karton 1 liter",
+  kumhs: "KUMHS 1, KUMHS 6", titik_kritis: "Kandungan lemak nabati menggantikan lemak susu, sehingga barang bukan lagi susu dari Bab 4.", mudah_keliru: "Nama dagangnya menyebut susu, padahal lemak susunya sudah diganti.",
+  pos: [
+    { pos: "1901.90", uraian: "Olahan makanan dari barang pos 04.01 sampai 04.04", dipilih: true, alasan: "Bahan utamanya komponen susu yang diolah menjadi olahan makanan, dan tidak dirinci di pos lain." },
+    { pos: "0402", uraian: "Susu dan kepala susu, dipekatkan atau mengandung tambahan gula", dipilih: false, alasan: "Mengandung lemak nabati, sedangkan pos ini hanya untuk susu dengan komponen alaminya." },
+    { pos: "2202.99", uraian: "Minuman lain yang tidak mengandung alkohol", dipilih: false, alasan: "Barang belum siap diminum langsung karena masih perlu dicampur." },
+  ],
+});
+await lembar("90001235", {
+  bentuk: "lembaran", komposisi: "Rumput laut 82%, gula 9%, minyak nabati 5%", fungsi: "Makanan ringan", kumhs: "KUMHS 1, KUMHS 6", titik_kritis: "Sudah dibumbui dan dipanggang, sehingga lebih dari sekadar dikeringkan.",
+  pos: [{ pos: "2106.90", dipilih: true, alasan: "Olahan makanan yang tidak dirinci di pos lain." }, { pos: "1212.21", uraian: "Ganggang laut layak dikonsumsi manusia", dipilih: false, alasan: "Pos ini untuk ganggang laut yang belum diolah lebih lanjut." }],
+});
+const arsip = (d: object) => transaksi((k) => simpanKajian(k, null, isiKajian({ diperiksa: true, ...d }), orang.pelaksana2!));
+await arsip({
+  nama_barang: "Minuman Dasar Kopi Susu Contoh", nomor_pksi: "PKSI-CTH-07/2022", tanggal_pksi: "2022-05-18", pos_tarif: "1901.90.99", bentuk: "bubuk", komposisi: "Susu skim 20%, lemak nabati 25%, ekstrak kopi 4%, sirop glukosa", fungsi: "Bahan minuman", kumhs: "KUMHS 1, KUMHS 6",
+  pos: [{ pos: "1901.90", dipilih: true, alasan: "Sifat utamanya berasal dari komponen susu." }, { pos: "2101.12", uraian: "Olahan dengan dasar ekstrak kopi", dipilih: false, alasan: "Kadar kopinya kecil dan hanya memberi rasa." }],
+});
+const { id: krimer } = await arsip({
+  nama_barang: "Krimer Nabati Bubuk Contoh", nomor_pksi: "PKSI-CTH-12/2025", tanggal_pksi: "2025-03-11", pos_tarif: "2106.90.99", bentuk: "bubuk", komposisi: "Sirop glukosa 58%, lemak nabati 33%, kasein", fungsi: "Krimer", kumhs: "KUMHS 1, KUMHS 6",
+  mudah_keliru: "Krimer tanpa komponen susu tidak masuk pos 19.01.", pos: [{ pos: "2106.90", dipilih: true, alasan: "Tidak mengandung barang dari pos 04.01 sampai 04.04." }, { pos: "1901.90", dipilih: false, alasan: "Kaseinnya bukan komponen yang dimaksud pos ini." }],
+});
+await transaksi((k) => ubahKeadaan(k, krimer, { tindakan: "ganti", tanggal: "2026-04-02", alasan: "Diganti hasil peninjauan S-CTH-77/2026." }, orang.kasi1!));
+await arsip({ nama_barang: "Sekrup Baja Contoh", nomor_pksi: "PKSI-CTH-15/2026", tanggal_pksi: "2026-02-09", pos_tarif: "7318.15.90", bentuk: "batang berulir", komposisi: "Baja karbon", fungsi: "Pengencang", kumhs: "KUMHS 1, KUMHS 6", pos: [{ pos: "7318.15", dipilih: true, alasan: "Pengencang berulir dari baja." }] });
+await transaksi((k) => simpanRujukan(k, null, skemaRujukan.parse({ jenis: "ruling", judul: "Contoh ruling minuman dasar susu", penulis: "Otoritas Pabean Contoh", tahun: "2024", nomor: "RUL-CTH-24-001", pos: "1901.90", ringkasan: "Olahan susu skim dengan lemak nabati diklasifikasikan pada pos 19.01 karena lemak susunya sudah diganti.", kajian_id: susu }), orang.pelaksana1!));
+await transaksi((k) => simpanCatatan(k, null, skemaCatatan.parse({ judul: "Membedakan pos 04.02 dan 19.01", isi: "Periksa sumber lemaknya lebih dulu. Bila lemak susu diganti lemak nabati, pos 04.02 gugur.", pos: "1901", kajian_id: susu }), orang.pelaksana1!));
+const ringkas = skemaRingkasan.parse({ jenis_barang: "Minuman dasar berbahan susu skim dan lemak nabati", pos: "1901.90", alasan: "Lemak susunya sudah diganti lemak nabati, sehingga barang bukan lagi susu dari Bab 4." });
+await transaksi((k) => simpanRingkasan(k, susu, ringkas, orang.pelaksana1!));
+await transaksi((k) => putuskanRingkasan(k, susu, { setuju: true, sidik: sidikRingkasan(ringkas) }, orang.kasi1!));
 console.log("Data contoh dibuat. Akun masuk: tu, pelaksana1, kasi1, kasubdit, direktur, ptsp, admin, semuanya @contoh.go.id. Importir: importir1 dan importir2 @perusahaan.contoh");
 await db.$disconnect();

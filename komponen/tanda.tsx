@@ -1,3 +1,4 @@
+import { NAMA_KEADAAN, type Keadaan } from "@/lib/pustaka/aturan";
 import type { Hitungan } from "@/lib/layanan/permohonan";
 import { tglPanjang, tglPendek } from "@/lib/waktu";
 
@@ -19,3 +20,6 @@ export function TandaTiket({ t }: { t: { status: "menunggu" | "dijawab" | "seles
   if (t.lanjutan) return <span className="tanda mendekati">Pertanyaan lanjutan</span>;
   return <span className="tanda biasa">Target {tglPendek(t.batas)}</span>;
 }
+
+const WARNA: Record<Keadaan, string> = { belum: "biasa", berlaku: "selesai", kedaluwarsa: "mendekati", diganti: "lewat", tinjau: "lewat" };
+export const TandaKajian = ({ keadaan }: { keadaan: Keadaan }) => <span className={`tanda ${WARNA[keadaan]}`}>{NAMA_KEADAAN[keadaan]}</span>;

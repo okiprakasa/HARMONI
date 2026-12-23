@@ -4,6 +4,7 @@ import type { Prisma } from "@/lib/db";
 import { Galat } from "@/lib/galat";
 import { transaksi } from "@/lib/layanan/permohonan";
 import { tanggal, wajib } from "@/lib/layanan/skema";
+import { aiSiap } from "@/lib/pustaka/ai-lokal";
 import { barisBerlaku, KOLOM, type Kolom } from "@/lib/pengaturan";
 import { rute } from "@/lib/rute";
 import { hariIni, isi as teks, keDate } from "@/lib/waktu";
@@ -39,6 +40,11 @@ const skema = z.discriminatedUnion("kunci", [
   z.object({ ...umum, kunci: z.literal("lacak"), nilai: z.object({ jendela_menit: bulat("Jendela waktu", 1, 1440), per_ip: bulat("Batas per alamat IP", 3, 1000), per_id: bulat("Batas per ID", 3, 100) }) }),
   z.object({ ...umum, kunci: z.literal("berkas"), nilai: z.object({ maks_mb: bulat("Ukuran berkas", 1, 100), maks_importir_mb: bulat("Jumlah unggahan importir", 1, 5000).default(200) }) }),
   z.object({ ...umum, kunci: z.literal("tiket"), nilai: z.object({ target_jawab_hari: bulat("Target jawaban", 1, 30) }) }),
+  z.object({
+    ...umum, kunci: z.literal("pustaka"),
+    nilai: z.object({ masa_berlaku_tahun: bulat("Masa berlaku PKSI", 1, 20), ocr_halaman: bulat("Halaman hasil pindai", 1, 500), ai_lokal: z.boolean().default(false), ai_model: z.string().trim().max(100).regex(/^[\w.:/-]*$/, "Nama model tidak dikenali.").default("") })
+      .refine((n) => !n.ai_lokal || (n.ai_model && aiSiap()), "AI lokal belum bisa dinyalakan. Pasang Ollama di server sendiri, isi OLLAMA_URL, lalu tulis nama modelnya."),
+  }),
   z.object({ ...umum, kunci: z.literal("notifikasi"), nilai: z.object({ push: z.boolean(), email: z.boolean(), telegram: z.boolean().default(false), tunda_detik: bulat("Jeda kirim", 0, 3600) }) }),
 ]);
 

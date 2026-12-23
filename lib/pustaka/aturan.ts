@@ -62,7 +62,7 @@ export function kenaliTag(teks: string, padanan: Padanan[]): UsulanTag[] {
     ["nomor_pksi", /Penetapan\s+Klasifikasi\s+Sebelum\s+Impor[\s\S]{0,80}?Nomor\s*:?\s*([A-Z]{1,6}[-/]?\d+[A-Z0-9./-]*)/gi],
     ["shpib", /SHPIB\s*(?:nomor|no\.?)\s*:?\s*([A-Z]*[-/]?\d+[A-Z0-9./-]*)/gi],
   ] as const) for (const m of teks.matchAll(pola)) tambah(jenis, m[1]!.toUpperCase().replace(/[.,]+$/, ""), kutip(teks, m.index, m[0].length));
-  for (const m of teks.matchAll(/\b(?:KUM\s?HS|GRI|GIR)\s*(?:nomor|no\.?|angka|butir)?\s*([1-6](?:\s*\(?[a-d]\b\)?)?(?:(?:\s*(?:,|dan|serta|and|&)){1,2}\s*(?:KUM\s?HS\s*|GRI\s*|GIR\s*)?[1-6](?:\s*\(?[a-d]\b\)?)?(?![\d%.]))*)(?![\d%])/gi))
+  for (const m of teks.matchAll(/\b(?:KUM\s?HS|GRI|GIR)\s*(?:nomor|no\.?|angka|butir)?\s*([1-6](?:\s*\(?[a-d]\b\)?)?(?:(?:\s*(?:,|dan|serta|and|&)){1,2}\s*(?:KUM\s?HS\s*|GRI\s*|GIR\s*)?[1-6](?:\s*\(?[a-d]\b\)?)?(?![\d%]|[.,]\d))*)(?![\d%])/gi))
     for (const x of m[1]!.matchAll(/([1-6])\s*\(?([a-d]\b)?/gi)) tambah("kumhs", `KUMHS ${x[1]}${x[2] ? `(${x[2].toLowerCase()})` : ""}`, kutip(teks, m.index, m[0].length));
   // Persentase hanya dianggap komposisi bila bahannya dikenal, atau kalimatnya memang menyebut komposisi.
   const dikenal = padanan.filter((p) => p.jenis === "komposisi");

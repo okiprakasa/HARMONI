@@ -2,8 +2,9 @@ import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { db } from "@/lib/db";
 import { hashKode, tokenAcak } from "@/lib/kripto";
+import { ALAMAT } from "./lingkungan.mjs";
 export { db };
-const ASAL = "http://localhost:3100";
+export const ASAL = ALAMAT;
 
 /** Membuat sesi langsung di basis data. Jalur OTP diuji tersendiri. */
 export async function masuk(ctx: BrowserContext, akun: string) {

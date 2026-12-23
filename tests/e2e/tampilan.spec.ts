@@ -1,26 +1,31 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { berkasId, db, masuk } from "./bantu";
+import { ALAMAT } from "./lingkungan.mjs";
 
 const HALAMAN: [string | null, string[]][] = [
   [null, ["/", "/faq", "/panduan", "/masuk", "/daftar"]],
-  ["ptsp", ["/cari", "@90001234", "/tiket", "/tiket/baru", "#Barang contoh", "/akun"]],
+  ["ptsp", ["/cari", "/ringkasan", "@90001234", "/tiket", "/tiket/baru", "#Barang contoh", "/akun"]],
   ["tu", ["/cari", "/permohonan/baru", "/impor", "@90001242", "/importir", "!PT Kimia Contoh Bersama"]],
   ["importir2@perusahaan.contoh", ["/saya", "~90001244", "/akun"]],
   ["pelaksana1", ["/berkas", "@90001240", "/faq/kelola", "/tiket", "#Barang contoh", "/tiket/piket"]],
+  ["pelaksana2", ["/pustaka", "$Susu Base Contoh 1L", "$Susu Base Contoh 1L/sunting", "$Krimer Nabati Bubuk Contoh", "/pustaka/baru", "/pustaka/arsip", "/pustaka/rujukan", "/pustaka/padanan", "="]],
+  ["kasi2", ["/pustaka", "$Susu Base Contoh 1L", "/pustaka/ringkasan", "/pustaka/tinjau"]],
+  ["direktur", ["/pustaka", "$Minuman Dasar Kopi Susu Contoh"]],
   ["kasi1", ["/berkas", "/dasbor", "/tiket", "#Perkembangan permohonan", "/tiket/piket"]],
   ["kasubdit", ["/tiket", "#Barang contoh", "/akun"]],
-  ["admin", ["/pengaturan", "/pengaturan/pengguna", "/pengaturan/libur", "/pengaturan/jam", "/pengaturan/kolom", "/pengaturan/lainnya", "/pengaturan/audit"]],
+  ["admin", ["/pengaturan", "/pengaturan/pengguna", "/pengaturan/libur", "/pengaturan/jam", "/pengaturan/kolom", "/pengaturan/lainnya", "/pengaturan/audit", "/pustaka/tinjau", "/pustaka/padanan"]],
 ];
 for (const [akun, daftar] of HALAMAN) {
   test(`halaman ${akun ?? "publik"}: muat di layar, terbaca, tanpa sumber luar`, async ({ page, context, isMobile }) => {
     const luar: string[] = [], galat: string[] = [];
-    page.on("request", (r) => { if (!/^(http:\/\/localhost:3100|data:|blob:)/.test(r.url())) luar.push(r.url()); });
+    page.on("request", (r) => { if (![ALAMAT, "data:", "blob:"].some((a) => r.url().startsWith(a))) luar.push(r.url()); });
     page.on("console", (m) => { if (m.type() === "error") galat.push(m.text()); });
     page.on("pageerror", (e) => galat.push(e.message));
     if (akun) await masuk(context, akun);
     for (const h of daftar) {
-      const alamat = h.startsWith("@") ? `/permohonan/${await berkasId(h.slice(1))}` : h.startsWith("~") ? `/saya/${await berkasId(h.slice(1))}` : h.startsWith("!") ? `/importir/${(await db.pengajuan_akun.findFirstOrThrow({ where: { perusahaan: h.slice(1) }, orderBy: { dibuat_pada: "asc" } })).id}` : h.startsWith("#") ? `/tiket/${(await db.tiket.findFirstOrThrow({ where: { topik: h.slice(1) }, orderBy: { nomor: "asc" } })).id}` : h;
+      const kajian = async (nama: string) => (await db.kajian.findFirstOrThrow({ where: { nama_barang: nama }, orderBy: { dibuat_pada: "asc" } })).id;
+      const alamat = h === "=" ? `/pustaka/bandingkan?a=${await kajian("Susu Base Contoh 1L")}&b=${await kajian("Minuman Dasar Kopi Susu Contoh")}` : h.startsWith("$") ? `/pustaka/${await kajian(h.slice(1).split("/")[0]!)}${h.includes("/") ? "/sunting" : ""}` : h.startsWith("@") ? `/permohonan/${await berkasId(h.slice(1))}` : h.startsWith("~") ? `/saya/${await berkasId(h.slice(1))}` : h.startsWith("!") ? `/importir/${(await db.pengajuan_akun.findFirstOrThrow({ where: { perusahaan: h.slice(1) }, orderBy: { dibuat_pada: "asc" } })).id}` : h.startsWith("#") ? `/tiket/${(await db.tiket.findFirstOrThrow({ where: { topik: h.slice(1) }, orderBy: { nomor: "asc" } })).id}` : h;
       await page.goto(alamat);
       await expect(page.locator("h1").first()).toBeAttached();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${alamat} melebar`).toBeLessThanOrEqual(0);

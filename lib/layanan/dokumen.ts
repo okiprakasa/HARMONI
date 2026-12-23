@@ -5,9 +5,10 @@ import { Galat } from "@/lib/galat";
 import { ambilPengaturan } from "@/lib/pengaturan";
 import { penyimpanan } from "@/lib/penyimpanan";
 import type { PenggunaSesi } from "@/lib/sesi";
-import { JENIS_DOKUMEN, KLASBAR, SELESAI } from "@/lib/status";
+import { JENIS_ARSIP, JENIS_DOKUMEN, KLASBAR, SELESAI } from "@/lib/status";
 import { hariIni } from "@/lib/waktu";
 import type { dokumen } from "@/lib/generated/prisma/client";
+import { JENIS_DIBACA } from "./ciri";
 import { milikPerusahaan, permintaanAktif } from "./importir";
 import { kabariSemua, pemegang, semuaPeran } from "./penerima";
 import { pegangBerkas, transaksi } from "./permohonan";
@@ -23,6 +24,16 @@ function zip(isi: string) {
   return (b: Buffer) => b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 3, 4])) && b.includes(isi);
 }
 
+/** Ukuran, jenis, dan sidik berkas. Jenisnya dilihat dari isinya, bukan hanya dari namanya. */
+export async function periksaBerkas(berkas: File): Promise<{ isi: Buffer; mime: string; hash: string }> {
+  const { maks_mb } = await ambilPengaturan("berkas");
+  if (!berkas.size) throw new Galat("Berkas kosong. Pilih berkas lain.", 422);
+  if (berkas.size > maks_mb * 1_048_576) throw new Galat(`Berkas lebih besar dari ${maks_mb} MB. Perkecil ukurannya lalu unggah lagi.`, 413);
+  const akhiran = berkas.name.split(".").at(-1)?.toLowerCase().replace("jpeg", "jpg") ?? "", isi = Buffer.from(await berkas.arrayBuffer()), tipe = TIPE[akhiran];
+  if (!tipe?.cocok(isi)) throw new Galat("Jenis berkas tidak diterima. Gunakan PDF, DOCX, XLSX, JPG, atau PNG.", 415);
+  return { isi, mime: tipe.mime, hash: createHash("sha256").update(isi).digest("hex") };
+}
+
 const DOKUMEN_TU = ["permohonan", "lampiran"];
 
 export async function unggah(p: PenggunaSesi, permohonan_id: string, jenis: string, berkas: File) {
@@ -34,14 +45,8 @@ export async function unggah(p: PenggunaSesi, permohonan_id: string, jenis: stri
   if (importir) await pastikanDiminta(db, p, permohonan_id);
   const boleh = importir || (p.peran === "tu" ? DOKUMEN_TU.includes(jenis) : pegangBerkas(p, b));
   if (!boleh) throw new Galat("Anda tidak berhak menambah dokumen jenis ini pada berkas ini.", 403);
-  const { maks_mb, maks_importir_mb = 200 } = await ambilPengaturan("berkas");
-  if (!berkas.size) throw new Galat("Berkas kosong. Pilih berkas lain.", 422);
-  if (berkas.size > maks_mb * 1_048_576) throw new Galat(`Berkas lebih besar dari ${maks_mb} MB. Perkecil ukurannya lalu unggah lagi.`, 413);
-  const akhiran = berkas.name.split(".").at(-1)?.toLowerCase().replace("jpeg", "jpg") ?? "";
-  const isi = Buffer.from(await berkas.arrayBuffer());
-  const tipe = TIPE[akhiran];
-  if (!tipe?.cocok(isi)) throw new Galat("Jenis berkas tidak diterima. Gunakan PDF, DOCX, XLSX, JPG, atau PNG.", 415);
-  const hash = createHash("sha256").update(isi).digest("hex");
+  const { maks_importir_mb = 200 } = await ambilPengaturan("berkas");
+  const { isi, mime, hash } = await periksaBerkas(berkas);
   if (await db.dokumen.findFirst({ where: { permohonan_id, hash, dibatalkan_pada: null, ...(importir && { pemilik_id: p.id }) } })) throw new Galat("Berkas yang sama sudah diunggah pada permohonan ini.", 409);
   if (importir) {
     // Unggahan yang ditarik tetap tersimpan, jadi ikut dihitung.
@@ -56,8 +61,10 @@ export async function unggah(p: PenggunaSesi, permohonan_id: string, jenis: stri
       await k.$queryRaw`SELECT id FROM permohonan WHERE id = ${permohonan_id}::uuid FOR UPDATE`;
       await pastikanDiminta(k, p, permohonan_id);
     }
+    // Berkas yang menyusul ikut dibaca bila lembar kajiannya sudah ada.
+    const baca = JENIS_DIBACA.includes(jenis) && (await k.kajian.count({ where: { permohonan_id } })) > 0;
     const d = await k.dokumen.create({
-      data: { permohonan_id, jenis, nama_berkas: berkas.name.slice(-200), tipe: tipe.mime, ukuran: isi.length, hash, kunci_simpan, pemilik_id: p.id, dicatat_di_nadine: !importir },
+      data: { permohonan_id, jenis, nama_berkas: berkas.name.slice(-200), tipe: mime, ukuran: isi.length, hash, kunci_simpan, pemilik_id: p.id, dicatat_di_nadine: !importir, status_baca: baca ? "menunggu" : "tidak_perlu" },
     });
     if (importir) await kabariSemua(k, [...(await pemegang(k, b)), ...(await semuaPeran(k, "tu"))], { judul: "Data tambahan", isi: `Pemohon mengunggah data tambahan pada permohonan ${b.id_nadine}. Buka HARMONI untuk melihatnya.`, permohonan_id, kunci_unik: `unggahan:${permohonan_id}:${hariIni()}` });
     await catatAudit(k, p, "Mengunggah dokumen", "dokumen", d.id, null, { permohonan_id, jenis, ukuran: d.ukuran });
@@ -98,7 +105,7 @@ export function alasanTertutup(d: Pick<dokumen, "status_pindai" | "pemilik_id">,
 
 const INTERNAL = ["shpib", "nota_pengantar"];
 async function jenisDokumenTerlihat(p: PenggunaSesi): Promise<string[]> {
-  if (KLASBAR.includes(p.peran)) return Object.keys(JENIS_DOKUMEN);
+  if (KLASBAR.includes(p.peran)) return Object.keys({ ...JENIS_DOKUMEN, ...JENIS_ARSIP });
   if (p.peran !== "ptsp") return [];
   const { ptsp } = await ambilPengaturan("kolom_tampil");
   return Object.keys(JENIS_DOKUMEN).filter((j) => (INTERNAL.includes(j) ? ptsp.catatan : ptsp.dokumen));
