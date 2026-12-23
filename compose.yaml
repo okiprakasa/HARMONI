@@ -1,0 +1,41 @@
+# Menjalankan seluruh HARMONI: docker compose --profile lengkap up -d --build
+# Hanya layanan pendukung (untuk pengembangan): docker compose up -d
+services:
+  db:
+    image: postgres:18-alpine
+    environment: { POSTGRES_USER: harmoni, POSTGRES_PASSWORD: harmoni, POSTGRES_DB: harmoni }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U harmoni"], interval: 5s, retries: 20 }
+    restart: unless-stopped
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+    restart: unless-stopped
+  clamav:
+    image: clamav/clamav-debian:stable
+    ports: ["127.0.0.1:3310:3310"]
+    volumes: ["clamav:/var/lib/clamav"]
+    restart: unless-stopped
+  migrasi:
+    profiles: [lengkap]
+    build: { context: ., target: alat }
+    env_file: .env
+    environment: { DATABASE_URL: "postgresql://harmoni:harmoni@db:5432/harmoni" }
+    depends_on: { db: { condition: service_healthy } }
+  app:
+    profiles: [lengkap]
+    build: { context: ., target: app }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://harmoni:harmoni@db:5432/harmoni
+      # Untuk uji HP: APP_URL=https://alamat-sementara docker compose --profile lengkap up -d app
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      SMTP_HOST: mailpit
+      CLAMAV_HOST: clamav
+      FOLDER_BERKAS: /data/berkas
+    ports: ["${HARMONI_BIND:-127.0.0.1}:3000:3000"]
+    volumes: ["berkas:/data/berkas"]
+    depends_on: { db: { condition: service_healthy }, migrasi: { condition: service_completed_successfully } }
+    restart: unless-stopped
+volumes: { db: {}, clamav: {}, berkas: {} }

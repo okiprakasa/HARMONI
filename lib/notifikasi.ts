@@ -1,0 +1,61 @@
+import { db, type Koneksi } from "./db";
+import { enkripsi } from "./kripto";
+import { ambilPengaturan } from "./pengaturan";
+
+type Baru = {
+  kanal: "push" | "email"; pengguna_id?: string; email?: string; permohonan_id?: string; riwayat_id?: string;
+  judul: string; isi: string; tautan?: string; kunci_unik?: string; tunda?: number;
+};
+
+async function antre(k: Koneksi, n: Baru) {
+  const { tunda, isi, ...data } = n;
+  await k.notifikasi.createMany({
+    data: [{ ...data, isi: enkripsi(isi), kirim_setelah: new Date(Date.now() + (tunda ?? 0) * 1000) }],
+    skipDuplicates: true,
+  });
+}
+
+// Isi selalu berupa kalimat umum, karena pesan melewati layanan pihak ketiga (spesifikasi bagian 9).
+
+export async function kabariPegawai(
+  k: Koneksi, pengguna_id: string, a: { judul: string; isi: string; permohonan_id: string; riwayat_id?: string; kunci_unik?: string },
+) {
+  if (!(await ambilPengaturan("notifikasi", k)).push) return;
+  await antre(k, { kanal: "push", pengguna_id, tautan: `/permohonan/${a.permohonan_id}`, ...a });
+}
+
+export async function kirimKodeVerifikasi(k: Koneksi, p: { id: string; id_nadine: string }, email: string, kode: string) {
+  if (!(await ambilPengaturan("notifikasi", k)).email) return;
+  await antre(k, {
+    kanal: "email", email, permohonan_id: p.id, judul: `Kode verifikasi permohonan ${p.id_nadine}`,
+    isi: `Permohonan Anda terdaftar dengan nomor lacak ${p.id_nadine}.\nKode verifikasi: ${kode}\n\nMasukkan nomor lacak dan kode verifikasi di ${process.env.APP_URL} untuk melihat status permohonan. Simpan kode ini dan jangan berikan kepada pihak lain.`,
+  });
+}
+
+export async function kabariPemohon(
+  k: Koneksi, p: { id: string; id_nadine: string }, email: string, riwayat_id: string, tahap: string,
+) {
+  const atur = await ambilPengaturan("notifikasi", k);
+  if (!atur.email) return;
+  const isi =
+    tahap === "menunggu_data"
+      ? `Ada permintaan data tambahan pada permohonan ${p.id_nadine}. Rinciannya tercantum dalam surat resmi. Buka HARMONI untuk melihat batas penyampaiannya.`
+      : `Ada perubahan status pada permohonan ${p.id_nadine}. Buka HARMONI untuk melihatnya.`;
+  await antre(k, {
+    kanal: "email", email, permohonan_id: p.id, riwayat_id, judul: `Perubahan status permohonan ${p.id_nadine}`, isi,
+    // Ditunda sebentar supaya status yang salah pilih masih bisa diurungkan tanpa membingungkan pemohon.
+    tunda: atur.tunda_detik,
+  });
+}
+
+/** Membangunkan antrean setelah transaksi selesai. Bila gagal, sapuan tiap menit tetap mengirimnya. */
+export async function bangunkanAntrean() {
+  const boss = (globalThis as { harmoniBoss?: import("pg-boss").PgBoss }).harmoniBoss;
+  if (!boss) return;
+  try {
+    const siap = await db.notifikasi.findMany({ where: { status: "antre", percobaan: 0 }, select: { id: true, kirim_setelah: true }, take: 100 });
+    for (const n of siap) await boss.send("kirim-notifikasi", { id: n.id }, { startAfter: n.kirim_setelah, singletonKey: n.id });
+  } catch (e) {
+    console.error("Antrean belum bisa dibangunkan:", e instanceof Error ? e.message : e);
+  }
+}

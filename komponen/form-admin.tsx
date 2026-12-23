@@ -1,0 +1,81 @@
+"use client";
+import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
+import { FormDialog } from "./form-dialog";
+import { Bungkus, Galat, Isian, sifat } from "./isian";
+import { useKabar } from "./kabar";
+import { bacaForm, useKirim, type GalatKirim } from "./kirim";
+
+type Pg = { id: string; nama: string; email: string; peran: string; seksi: string | null; aktif: boolean };
+export function FormPengguna({ awal, peran, seksi }: { awal?: Pg; peran: [string, string][]; seksi: string[] }) {
+  return (
+    <FormDialog
+      alamat={awal ? `/api/pengguna/${awal.id}` : "/api/pengguna"} cara={awal ? "PUT" : "POST"} tombol={awal ? "Ubah" : "Tambah pengguna"} judul={awal ? "Ubah pengguna" : "Tambah pengguna"} simpan="Simpan pengguna" berhasil="Pengguna tersimpan." gaya={awal ? "tombol polos" : "tombol utama"}
+      tetap={awal ? undefined : { aktif: true }}
+      anak={(g) => (
+        <>
+          <Isian nama="nama" label="Nama" defaultValue={awal?.nama} galat={g} autoComplete="off" />
+          <Isian nama="email" type="email" label="Email dinas" defaultValue={awal?.email} galat={g} autoComplete="off" />
+          <Bungkus nama="peran" label="Peran"><select {...sifat("peran")} defaultValue={awal?.peran ?? "pelaksana"}>{peran.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Bungkus>
+          <Isian nama="seksi" label="Seksi" list="daftar-seksi" defaultValue={awal?.seksi ?? ""} galat={g} bantu="Wajib untuk Pelaksana dan Kasi." />
+          <datalist id="daftar-seksi">{seksi.map((s) => <option key={s} value={s} />)}</datalist>
+          {awal && <label className="pilih"><input type="checkbox" name="aktif" defaultChecked={awal.aktif} />Akun aktif</label>}
+        </>
+      )}
+    />
+  );
+}
+
+export function FormLibur({ tahun }: { tahun: number }) {
+  return (
+    <FormDialog
+      alamat="/api/libur" tombol="Tambah hari libur" judul="Tambah hari libur" simpan="Simpan hari libur" berhasil="Hari libur tersimpan." gaya="tombol utama"
+      anak={(g) => (
+        <>
+          <Isian nama="tanggal" type="date" label="Tanggal" min={`${tahun - 1}-01-01`} galat={g} />
+          <Isian nama="keterangan" label="Keterangan" galat={g} />
+          <Bungkus nama="jenis" label="Jenis"><select {...sifat("jenis")}><option value="nasional">Libur nasional</option><option value="cuti_bersama">Cuti bersama</option></select></Bungkus>
+        </>
+      )}
+    />
+  );
+}
+
+/** Setiap simpan menambah versi baru lengkap dengan tanggal mulai berlaku dan dasar tertulisnya. */
+export function FormPengaturan({ kunci, hariIni, susun, children }: { kunci: "aturan_jam" | "kolom_tampil" | "masuk" | "lacak" | "berkas" | "notifikasi"; hariIni: string; susun?: string; children: ReactNode }) {
+  const router = useRouter();
+  const kabar = useKabar();
+  const { sibuk, galat, jalankan } = useKirim();
+  return (
+    <form
+      className="tumpuk lembar" noValidate
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = e.currentTarget;
+        const { berlaku_mulai, dasar_tertulis, ...sisa } = bacaForm(f);
+        const h = await jalankan("/api/pengaturan", { kunci, berlaku_mulai, dasar_tertulis, nilai: bentuk(sisa) });
+        if (h) { (f.elements.namedItem("dasar_tertulis") as HTMLInputElement).value = ""; kabar({ teks: berlaku_mulai === hariIni ? "Pengaturan tersimpan dan langsung berlaku." : "Pengaturan tersimpan dan berlaku pada tanggal yang dipilih." }); router.refresh(); }
+      }}
+    >
+      {children}
+      <div className="kisi">
+        <Isian kunci={`${kunci}-berlaku_mulai`} nama="berlaku_mulai" type="date" min={hariIni} defaultValue={hariIni} label="Mulai berlaku" galat={galat} />
+        <Isian kunci={`${kunci}-dasar_tertulis`} nama="dasar_tertulis" label="Dasar tertulis" placeholder="Misalnya nomor dan tanggal ND" galat={galat} />
+      </div>
+      <Pesan galat={galat} />
+      <div><button className={susun ? "tombol" : "tombol utama"} disabled={sibuk}>Simpan pengaturan</button></div>
+    </form>
+  );
+}
+const Pesan = ({ galat }: { galat: GalatKirim | null }) => <Galat galat={galat} kolom={["berlaku_mulai", "dasar_tertulis"]} />;
+
+/** Nama "ptsp.nama" menjadi objek bertingkat. Isian "domain_pegawai" dipisah per baris atau koma. */
+function bentuk(d: Record<string, unknown>) {
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(d)) {
+    const [a, b] = k.split(".") as [string, string?];
+    if (b) ((o[a] ??= {}) as Record<string, unknown>)[b] = v;
+    else o[a] = a === "domain_pegawai" ? String(v).split(/[\s,]+/).filter(Boolean) : v;
+  }
+  return o;
+}

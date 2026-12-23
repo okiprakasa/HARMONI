@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups: { kecil: { update-types: [minor, patch] } }
+    # Prisma 8 menunggu pustaka klien yang stabil.
+    ignore: [{ dependency-name: "prisma", update-types: ["version-update:semver-major"] }, { dependency-name: "@prisma/*", update-types: ["version-update:semver-major"] }]
+  - { package-ecosystem: github-actions, directory: /, schedule: { interval: weekly } }
+  - { package-ecosystem: docker, directory: /, schedule: { interval: weekly } }

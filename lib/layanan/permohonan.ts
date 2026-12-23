@@ -1,0 +1,298 @@
+import { batasAmbilContoh, batasData, hitungJam, type AturanJam, type HasilJam, type HariLibur } from "@/lib/hari-kerja";
+import { catatAudit, type Pelaku } from "@/lib/audit";
+import { db, type Koneksi, type Prisma } from "@/lib/db";
+import { Galat } from "@/lib/galat";
+import { enkripsi, hashKode, kodeVerifikasi } from "@/lib/kripto";
+import { kabariPegawai, kabariPemohon, kirimKodeVerifikasi } from "@/lib/notifikasi";
+import { ambilLibur, barisBerlaku } from "@/lib/pengaturan";
+import { milikTu, namaLangkah, perluIsian, STATUS, statusLanjutan, sudahSelesai, type Status } from "@/lib/status";
+import { hariIni, isi, isiAtauNull, keDate, tglPanjang } from "@/lib/waktu";
+import type { PenggunaSesi } from "@/lib/sesi";
+import { posTarif, type IsianPermohonan, type IsianStatus } from "./skema";
+
+export type Opsi = { kabari?: boolean };
+
+export const hashVerifikasi = (id_nadine: string, kode: string) => hashKode("lacak", `${id_nadine}:${kode}`);
+
+async function kunciBerkas(k: Koneksi, id: string) {
+  await k.$queryRaw`SELECT id FROM permohonan WHERE id = ${id}::uuid FOR UPDATE`;
+  const b = await k.permohonan.findUnique({ where: { id }, include: { importir: true, uji_lab: { where: { dibatalkan_pada: null } } } });
+  if (!b) throw new Galat("Permohonan tidak ditemukan.", 404);
+  if (b.dibatalkan_pada) throw new Galat("Permohonan ini sudah dibatalkan, sehingga tidak bisa diubah.", 409);
+  return b;
+}
+
+const tidakDepan = (t: string, nama: string, kolom = "tanggal") => {
+  if (t > hariIni()) throw new Galat(`${nama} tidak boleh setelah hari ini.`, 422, kolom);
+};
+
+// ---------- Hak atas berkas ----------
+
+type BerkasHak = { status: Status; pelaksana_id: string | null; seksi: string | null };
+
+export function pegangBerkas(p: PenggunaSesi, b: BerkasHak): boolean {
+  if (p.peran === "pelaksana") return b.pelaksana_id === p.id;
+  if (p.peran === "kasi") return !b.seksi || b.seksi === p.seksi;
+  return false;
+}
+export const bolehPindah = (p: PenggunaSesi, b: BerkasHak, ke: Status) =>
+  milikTu(ke) ? p.peran === "tu" : pegangBerkas(p, b);
+export const bolehUrungkan = (p: PenggunaSesi, b: BerkasHak) =>
+  b.status !== "terdaftar" && (milikTu(b.status) ? p.peran === "tu" : pegangBerkas(p, b));
+
+function tolakBukanPemegang(p: PenggunaSesi, b: BerkasHak) {
+  if (!pegangBerkas(p, b)) throw new Galat("Berkas ini tidak berada pada Anda atau seksi Anda, sehingga tidak bisa diubah.", 403);
+}
+
+// ---------- Pendaftaran ----------
+
+async function dataPokok(k: Koneksi, d: IsianPermohonan) {
+  tidakDepan(d.tanggal_diterima, "Tanggal diterima", "tanggal_diterima");
+  if (d.tanggal_lengkap) tidakDepan(d.tanggal_lengkap, "Tanggal lengkap", "tanggal_lengkap");
+  let asal_id: string | null = null;
+  if (d.jenis === "peninjauan") {
+    const asal = await k.permohonan.findFirst({ where: { nomor_pksi: d.nomor_pksi_asal, dibatalkan_pada: null, status: "terbit" } });
+    if (!asal) throw new Galat("PKSI yang ditinjau belum tercatat di HARMONI. Periksa nomornya.", 422, "nomor_pksi_asal");
+    asal_id = asal.id;
+  }
+  return {
+    id_nadine: d.id_nadine, jenis: d.jenis, asal_id, nomor_surat: d.nomor_surat, tanggal_surat: d.tanggal_surat ? keDate(d.tanggal_surat) : null,
+    nama_barang: d.nama_barang, merek: d.merek, data_pendukung: d.data_pendukung, uraian: d.uraian, ada_contoh: d.ada_contoh,
+    contoh_diminta: d.ada_contoh && d.contoh_diminta, pelabuhan: d.pelabuhan, pos_pendapat: d.pos_pendapat, sedang_pib: d.sedang_pib,
+    sedang_keberatan: d.sedang_keberatan, tanggal_diterima: keDate(d.tanggal_diterima),
+    tanggal_lengkap: keDate(d.tanggal_lengkap ?? d.tanggal_diterima), seksi: d.seksi,
+  };
+}
+
+const dataImportir = (d: IsianPermohonan) => ({
+  nama: d.perusahaan, alamat: d.alamat, telepon: d.telepon, email: d.email, nomor_identitas: d.nomor_identitas,
+});
+
+async function pastikanIdKosong(k: Koneksi, id_nadine: string, kecuali?: string) {
+  await k.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"nadine:" + id_nadine}))`;
+  const ada = await k.permohonan.findFirst({ where: { id_nadine, dibatalkan_pada: null, NOT: kecuali ? { id: kecuali } : undefined } });
+  if (ada) throw new Galat(`ID Nadine ${id_nadine} sudah terdaftar.`, 409, "id_nadine");
+}
+
+export async function daftarkan(k: Koneksi, d: IsianPermohonan, pelaku: Pelaku, opsi: Opsi = { kabari: true }) {
+  await pastikanIdKosong(k, d.id_nadine);
+  const pokok = await dataPokok(k, d);
+  const aturan = await barisBerlaku("aturan_jam", d.tanggal_diterima, k);
+  const kode = kodeVerifikasi();
+  const importir = await k.importir.create({ data: { ...dataImportir(d), npwp: d.npwp ? enkripsi(d.npwp) : null } });
+  const b = await k.permohonan.create({
+    data: {
+      ...pokok, kode_verifikasi: hashVerifikasi(d.id_nadine, kode), importir_id: importir.id,
+      versi_aturan_jam: aturan.id, aturan_jam: aturan.nilai as Prisma.InputJsonValue,
+      riwayat: { create: { status: "terdaftar", tahap_luar: "diterima", tanggal_kejadian: keDate(d.tanggal_diterima), pelaku_id: pelaku.id } },
+    },
+  });
+  await catatAudit(k, pelaku, "Mendaftarkan permohonan", "permohonan", b.id, null, { id_nadine: b.id_nadine, jenis: b.jenis, tanggal_diterima: d.tanggal_diterima });
+  if (opsi.kabari && d.email) await kirimKodeVerifikasi(k, b, d.email, kode);
+  return { id: b.id, id_nadine: b.id_nadine, kode, terkirim: Boolean(opsi.kabari && d.email) };
+}
+
+export async function perbaiki(k: Koneksi, id: string, d: IsianPermohonan, pelaku: Pelaku) {
+  const b = await kunciBerkas(k, id);
+  // Kode verifikasi terikat pada ID Nadine, sehingga ID baru membutuhkan kode baru.
+  const idBerubah = d.id_nadine !== b.id_nadine;
+  if (idBerubah) await pastikanIdKosong(k, d.id_nadine, id);
+  const pokok = await dataPokok(k, d);
+  const berikut = await k.riwayat_status.findFirst({
+    where: { permohonan_id: id, dibatalkan_pada: null, status: { not: "terdaftar" } }, orderBy: { tanggal_kejadian: "asc" },
+  });
+  if (berikut && pokok.tanggal_diterima > berikut.tanggal_kejadian)
+    throw new Galat(`Tanggal diterima tidak boleh setelah kejadian berikutnya, ${tglPanjang(isi(berikut.tanggal_kejadian))}.`, 422, "tanggal_diterima");
+  const kode = idBerubah ? kodeVerifikasi() : null;
+  await k.permohonan.update({ where: { id }, data: { ...pokok, ...(kode ? { kode_verifikasi: hashVerifikasi(d.id_nadine, kode) } : {}) } });
+  await k.importir.update({ where: { id: b.importir_id }, data: { ...dataImportir(d), ...(d.npwp ? { npwp: enkripsi(d.npwp) } : {}) } });
+  await k.riwayat_status.updateMany({ where: { permohonan_id: id, status: "terdaftar" }, data: { tanggal_kejadian: pokok.tanggal_diterima } });
+  const ringkas = (x: typeof pokok) => ({
+    id_nadine: x.id_nadine, nama_barang: x.nama_barang, tanggal_diterima: isi(x.tanggal_diterima), tanggal_lengkap: isi(x.tanggal_lengkap), seksi: x.seksi,
+  });
+  await catatAudit(k, pelaku, "Memperbaiki data permohonan", "permohonan", id, ringkas(b), ringkas(pokok));
+  if (kode && d.email) await kirimKodeVerifikasi(k, { id, id_nadine: d.id_nadine }, d.email, kode);
+  return { id, kode };
+}
+
+export async function gantiKode(k: Koneksi, id: string, pelaku: Pelaku) {
+  const b = await kunciBerkas(k, id);
+  const kode = kodeVerifikasi();
+  await k.permohonan.update({ where: { id }, data: { kode_verifikasi: hashVerifikasi(b.id_nadine, kode) } });
+  await catatAudit(k, pelaku, "Membuat kode verifikasi baru", "permohonan", id);
+  return { id_nadine: b.id_nadine, kode };
+}
+
+export async function batalkan(k: Koneksi, id: string, alasan: string, pelaku: Pelaku) {
+  const b = await kunciBerkas(k, id);
+  await k.permohonan.update({ where: { id }, data: { dibatalkan_pada: new Date(), alasan_batal: alasan } });
+  await k.notifikasi.updateMany({ where: { permohonan_id: id, status: "antre" }, data: { status: "batal", isi: null } });
+  await catatAudit(k, pelaku, "Membatalkan pendaftaran", "permohonan", id, { id_nadine: b.id_nadine, status: b.status }, { alasan });
+}
+
+// ---------- Status ----------
+
+export async function pindahStatus(k: Koneksi, id: string, d: IsianStatus, pelaku: Pelaku, p: PenggunaSesi | null, opsi: Opsi = { kabari: true }) {
+  const b = await kunciBerkas(k, id);
+  if (p && !bolehPindah(p, b, d.ke)) {
+    throw new Galat(milikTu(d.ke) ? "Hanya TU yang bisa mencatat status ini." : "Berkas ini tidak berada pada Anda atau seksi Anda, sehingga statusnya tidak bisa diubah.", 403);
+  }
+  if (b.status !== d.dari) throw new Galat(`Status sudah berubah menjadi "${STATUS[b.status].nama}". Muat ulang halaman untuk melihatnya.`, 409);
+  const labTerbuka = b.uji_lab.find((u) => !u.tanggal_shpib);
+  if (!statusLanjutan(b.status, Boolean(labTerbuka)).includes(d.ke))
+    throw new Galat(`Dari "${STATUS[b.status].nama}" tidak bisa langsung ke "${STATUS[d.ke].nama}".`, 422);
+  if (d.ke === "diterima_pelaksana" && !b.pelaksana_id) throw new Galat("Pelaksana belum ditentukan. Bagikan berkas ini lebih dulu.", 422);
+
+  tidakDepan(d.tanggal, "Tanggal");
+  const terakhir = await k.riwayat_status.findFirst({ where: { permohonan_id: id, dibatalkan_pada: null }, orderBy: { tanggal_kejadian: "desc" } });
+  if (d.ke === "hasil_lab") {
+    // SHPIB bisa bertanggal lebih awal daripada kejadian lain yang dicatat selama uji berjalan.
+    if (d.tanggal < isi(labTerbuka!.tanggal_nd)) throw new Galat(`Tanggal SHPIB tidak boleh sebelum tanggal ND uji lab, ${tglPanjang(isi(labTerbuka!.tanggal_nd))}.`, 422, "tanggal");
+  } else if (terakhir && d.tanggal < isi(terakhir.tanggal_kejadian)) {
+    throw new Galat(`Tanggal tidak boleh sebelum kejadian terakhir, ${tglPanjang(isi(terakhir.tanggal_kejadian))}.`, 422, "tanggal");
+  }
+
+  const wajibIsi = (nilai: string | null, nama: string, kolom: string) => {
+    if (!nilai) throw new Galat(`${nama} belum diisi.`, 422, kolom);
+    return nilai;
+  };
+  const tgl = keDate(d.tanggal);
+  const tahap = STATUS[d.ke].tahap;
+  const r = await k.riwayat_status.create({
+    data: { permohonan_id: id, status: d.ke, tahap_luar: tahap, tanggal_kejadian: tgl, pelaku_id: pelaku.id, catatan: d.catatan },
+  });
+  const ubah: Prisma.permohonanUncheckedUpdateInput = { status: d.ke };
+
+  if (d.dari === "permintaan_data" && d.ke === "pemeriksaan_awal") {
+    await k.permintaan_data.updateMany({
+      where: { permohonan_id: id, dibatalkan_pada: null, tanggal_lengkap: null }, data: { tanggal_lengkap: tgl, riwayat_selesai_id: r.id },
+    });
+  }
+  switch (d.ke) {
+    case "permintaan_data": {
+      const batas = batasData(d.tanggal, b.aturan_jam as unknown as AturanJam, await ambilLibur(k));
+      await k.permintaan_data.create({
+        data: { permohonan_id: id, riwayat_id: r.id, nomor: wajibIsi(d.nomor, "Nomor surat permintaan data", "nomor"), tanggal: tgl, batas: keDate(batas) },
+      });
+      break;
+    }
+    case "uji_lab":
+      if (labTerbuka) throw new Galat("Uji lab sebelumnya belum selesai. Catat hasilnya lebih dulu.", 422);
+      await k.uji_lab.create({
+        data: { permohonan_id: id, riwayat_id: r.id, nomor_nd: wajibIsi(d.nomor, "Nomor ND uji lab", "nomor"), tanggal_nd: tgl, nomor_ceisa: d.nomor_ceisa },
+      });
+      break;
+    case "hasil_lab":
+      await k.uji_lab.update({
+        where: { id: labTerbuka!.id }, data: { nomor_shpib: wajibIsi(d.nomor, "Nomor SHPIB", "nomor"), tanggal_shpib: tgl, riwayat_selesai_id: r.id },
+      });
+      break;
+    case "terbit": {
+      const pos = posTarif.safeParse(d.pos_tetap ?? undefined);
+      if (!pos.success) throw new Galat(pos.error.issues[0]!.message, 422, "pos_tetap");
+      Object.assign(ubah, { nomor_pksi: wajibIsi(d.nomor, "Nomor PKSI", "nomor"), tanggal_pksi: tgl, pos_tetap: pos.data });
+      break;
+    }
+    case "ditolak":
+      Object.assign(ubah, { nomor_tolak: wajibIsi(d.nomor, "Nomor surat penolakan", "nomor"), tanggal_tolak: tgl, alasan_tolak: wajibIsi(d.alasan, "Alasan penolakan", "alasan") });
+      break;
+  }
+  await k.permohonan.update({ where: { id }, data: ubah });
+  await catatAudit(k, pelaku, "Mengubah status", "permohonan", id, { status: b.status }, { status: d.ke, tanggal: d.tanggal });
+
+  if (opsi.kabari) {
+    if (b.importir.email && STATUS[b.status].tahap !== tahap) await kabariPemohon(k, b, b.importir.email, r.id, tahap);
+    if (b.pelaksana_id && b.pelaksana_id !== pelaku.id) {
+      await kabariPegawai(k, b.pelaksana_id, {
+        judul: "Status berubah", isi: `Ada perubahan status pada permohonan ${b.id_nadine}. Buka HARMONI untuk melihatnya.`, permohonan_id: id, riwayat_id: r.id,
+      });
+    }
+  }
+  return { status: d.ke, nama: STATUS[d.ke].nama };
+}
+
+/** Membatalkan status terakhir. Barisnya tetap tersimpan dan tercatat siapa yang membatalkan. */
+export async function urungkan(k: Koneksi, id: string, dari: Status, p: PenggunaSesi) {
+  const b = await kunciBerkas(k, id);
+  if (!bolehUrungkan(p, b)) throw new Galat("Status ini tidak bisa Anda urungkan.", 403);
+  if (b.status !== dari) throw new Galat(`Status sudah berubah menjadi "${STATUS[b.status].nama}". Muat ulang halaman untuk melihatnya.`, 409);
+  const [akhir, sebelum] = await k.riwayat_status.findMany({ where: { permohonan_id: id, dibatalkan_pada: null }, orderBy: { urutan: "desc" }, take: 2 });
+  if (!akhir || !sebelum) throw new Galat("Tidak ada status yang bisa diurungkan.", 409);
+  if (akhir.status === "terbit" && (await k.permohonan.count({ where: { asal_id: id, dibatalkan_pada: null } })))
+    throw new Galat("PKSI ini sudah menjadi asal permohonan peninjauan, sehingga status terbitnya tidak bisa diurungkan.", 409);
+  const kini = new Date();
+  await k.riwayat_status.update({ where: { id: akhir.id }, data: { dibatalkan_pada: kini, dibatalkan_oleh: p.nama } });
+  await k.permintaan_data.updateMany({ where: { riwayat_id: akhir.id }, data: { dibatalkan_pada: kini } });
+  await k.permintaan_data.updateMany({ where: { riwayat_selesai_id: akhir.id }, data: { tanggal_lengkap: null, riwayat_selesai_id: null } });
+  await k.uji_lab.updateMany({ where: { riwayat_id: akhir.id }, data: { dibatalkan_pada: kini } });
+  await k.uji_lab.updateMany({ where: { riwayat_selesai_id: akhir.id }, data: { nomor_shpib: null, tanggal_shpib: null, riwayat_selesai_id: null } });
+  await k.notifikasi.updateMany({ where: { riwayat_id: akhir.id, status: "antre" }, data: { status: "batal", isi: null } });
+  await k.permohonan.update({
+    where: { id },
+    data: {
+      status: sebelum.status,
+      ...(akhir.status === "terbit" ? { nomor_pksi: null, tanggal_pksi: null, pos_tetap: null } : {}),
+      ...(akhir.status === "ditolak" ? { nomor_tolak: null, tanggal_tolak: null, alasan_tolak: null } : {}),
+    },
+  });
+  await catatAudit(k, p, "Mengurungkan status", "permohonan", id, { status: akhir.status, tanggal: isi(akhir.tanggal_kejadian) }, { status: sebelum.status });
+  return { status: sebelum.status, nama: STATUS[sebelum.status].nama };
+}
+
+export async function bagikan(k: Koneksi, id: string, pelaksana_id: string, p: PenggunaSesi) {
+  const b = await kunciBerkas(k, id);
+  tolakBukanPemegang(p, b);
+  if (sudahSelesai(b.status)) throw new Galat("Permohonan sudah selesai, sehingga pelaksananya tidak bisa diganti.", 409);
+  const baru = await k.pengguna.findUnique({ where: { id: pelaksana_id } });
+  if (!baru?.aktif || baru.peran !== "pelaksana") throw new Galat("Pelaksana tidak ditemukan atau sudah tidak aktif.", 422);
+  if (baru.seksi !== p.seksi) throw new Galat("Pelaksana ini bukan anggota seksi Anda.", 403);
+  await k.permohonan.update({ where: { id }, data: { pelaksana_id, seksi: baru.seksi } });
+  await catatAudit(k, p, "Membagikan berkas", "permohonan", id, { pelaksana_id: b.pelaksana_id }, { pelaksana_id, nama: baru.nama });
+  await kabariPegawai(k, pelaksana_id, { judul: "Berkas baru", isi: `Permohonan ${b.id_nadine} dibagikan kepada Anda. Buka HARMONI untuk melihatnya.`, permohonan_id: id });
+}
+
+// ---------- Hitungan untuk satu berkas ----------
+
+export const SERTA = {
+  importir: true,
+  pelaksana: { select: { id: true, nama: true } },
+  permintaan_data: { where: { dibatalkan_pada: null }, orderBy: { tanggal: "asc" } },
+  uji_lab: { where: { dibatalkan_pada: null }, orderBy: { tanggal_nd: "asc" } },
+  riwayat: { where: { dibatalkan_pada: null }, orderBy: { urutan: "asc" } },
+} satisfies Prisma.permohonanInclude;
+export type Berkas = Prisma.permohonanGetPayload<{ include: typeof SERTA }>;
+
+export type Hitungan = HasilJam & { acuan: AturanJam["acuan_jam"]; batasData: string | null; dataLewat: boolean; batasAmbil: string | null };
+
+export function hitungan(b: Berkas, libur: HariLibur, pada = hariIni()): Hitungan {
+  const aturan = b.aturan_jam as unknown as AturanJam;
+  const selesai = isiAtauNull(b.tanggal_pksi ?? b.tanggal_tolak);
+  const jam = hitungJam({
+    jenis: b.jenis, aturan, tanggalLengkap: isi(b.tanggal_lengkap), selesai, hariIni: pada, libur,
+    permintaanData: b.permintaan_data.map((d) => ({ tanggal: isi(d.tanggal), lengkap: isiAtauNull(d.tanggal_lengkap) })),
+    ujiLab: b.uji_lab.map((u) => ({ nd: isi(u.tanggal_nd), shpib: isiAtauNull(u.tanggal_shpib) })),
+  });
+  const terbuka = !selesai ? b.permintaan_data.find((d) => !d.tanggal_lengkap) : undefined;
+  const batas = terbuka ? isi(terbuka.batas) : null;
+  return {
+    ...jam, acuan: aturan.acuan_jam, batasData: batas, dataLewat: Boolean(batas && pada > batas),
+    batasAmbil: selesai && b.ada_contoh && b.contoh_diminta ? batasAmbilContoh(selesai, aturan) : null,
+  };
+}
+
+/** Makin kecil makin mendesak. */
+export function kemendesakan(b: { status: Status }, h: Hitungan): number {
+  if (sudahSelesai(b.status)) return 10_000;
+  if (h.dataLewat) return -1000;
+  if (h.sisa !== null) return h.sisa;
+  return 1000; // hitungan sedang berhenti
+}
+
+export function langkahUntuk(p: PenggunaSesi, b: Berkas) {
+  const lab = b.uji_lab.some((u) => !u.tanggal_shpib);
+  return statusLanjutan(b.status, lab)
+    .filter((ke) => bolehPindah(p, b, ke) && !(ke === "diterima_pelaksana" && !b.pelaksana_id))
+    .map((ke) => ({ ke, nama: namaLangkah(ke, b.status), perluIsian: perluIsian(ke, b.status) }));
+}
+
+export const transaksi = <T>(f: (k: Koneksi) => Promise<T>) => db.$transaction(f, { timeout: 30_000, maxWait: 10_000 });
