@@ -9,7 +9,7 @@ export function FormMasuk() {
   const [terkirim, setTerkirim] = useState(false);
   return !terkirim ? (
     <form key="email" className="tumpuk lembar" noValidate onSubmit={async (e) => { e.preventDefault(); if (await jalankan("/api/masuk/mulai", { email })) setTerkirim(true); }}>
-      <Isian nama="email" type="email" label="Email dinas" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} galat={galat} />
+      <Isian nama="email" type="email" label="Email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} galat={galat} />
       <Galat galat={galat} kolom={["email"]} />
       <div><button className="tombol utama" disabled={sibuk}>{sibuk ? "Mengirim" : "Kirim kode masuk"}</button></div>
     </form>

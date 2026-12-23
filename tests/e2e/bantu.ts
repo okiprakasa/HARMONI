@@ -8,7 +8,7 @@ const ASAL = "http://localhost:3100";
 /** Membuat sesi langsung di basis data. Jalur OTP diuji tersendiri. */
 export async function masuk(ctx: BrowserContext, akun: string) {
   await ctx.clearCookies();
-  const p = await db.pengguna.findUniqueOrThrow({ where: { email: `${akun}@contoh.go.id` } });
+  const p = await db.pengguna.findUniqueOrThrow({ where: { email: akun.includes("@") ? akun : `${akun}@contoh.go.id` } });
   const token = tokenAcak();
   await db.sesi.create({ data: { pengguna_id: p.id, token_hash: hashKode("sesi", token), kedaluwarsa: new Date(Date.now() + 3_600_000) } });
   await ctx.addCookies([{ name: "harmoni_sesi", value: token, url: ASAL, httpOnly: true, sameSite: "Lax" }]);

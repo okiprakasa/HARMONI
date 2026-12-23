@@ -92,7 +92,9 @@ export const NAMA_PERAN: Record<Peran, string> = {
   direktur: "Direktur",
   ptsp: "Petugas PTSP / KBPJ",
   admin: "Admin",
+  importir: "Importir",
 };
+export const SEMUA_PERAN = Object.keys(NAMA_PERAN) as [Peran, ...Peran[]];
 export const KLASBAR: Peran[] = ["tu", "pelaksana", "kasi", "kasubdit", "direktur"];
 
 export const digitPos = (s: string) => s.replace(/\D/g, "");
@@ -106,5 +108,6 @@ export const JENIS_DOKUMEN: Record<string, string> = {
   nd_uji_lab: "ND uji lab",
   shpib: "SHPIB",
   nota_pengantar: "Nota pengantar kajian",
+  data_tambahan: "Data tambahan dari pemohon",
   pksi: "PKSI atau surat penolakan",
 };

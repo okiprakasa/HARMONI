@@ -4,7 +4,7 @@ import { berkasId, daftar, db, idBaru, kirim, masuk, surat, suratLama } from "./
 test("masuk dengan OTP, dan email tak terdaftar mendapat jawaban yang sama", async ({ page, request }) => {
   const lama = await suratLama("direktur@contoh.go.id");
   await page.goto("/masuk");
-  await page.getByLabel("Email dinas").fill("direktur@contoh.go.id");
+  await page.getByLabel("Email").fill("direktur@contoh.go.id");
   await page.getByRole("button", { name: "Kirim kode masuk" }).click();
   await expect(page.getByText("kode 6 angka sudah dikirim")).toBeVisible();
   const kode = /Kode masuk Anda: (\d{6})/.exec(await surat("direktur@contoh.go.id", /Kode masuk Anda/, lama))![1]!;

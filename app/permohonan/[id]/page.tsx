@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Bagikan, BatalkanPendaftaran, BuatKode, CatatContoh, TambahRujukan, UnggahDokumen } from "@/komponen/aksi-berkas";
-import { TombolKirim } from "@/komponen/form-dialog";
+import { DaftarDokumen } from "@/komponen/daftar-dokumen";
 import { GarisJejak } from "@/komponen/garis-jejak";
 import { RincianLuar } from "@/komponen/rincian-luar";
 import { PindahStatus, UrungkanStatus } from "@/komponen/status";
 import { kalimatBatas, Tanda } from "@/komponen/tanda";
 import { db } from "@/lib/db";
 import { dekripsi } from "@/lib/kripto";
-import { alasanTertutup, jenisDokumenTerlihat } from "@/lib/layanan/dokumen";
+import { dokumenTerlihat } from "@/lib/layanan/dokumen";
 import { bolehUrungkan, hitungan, langkahUntuk, pegangBerkas, SERTA } from "@/lib/layanan/permohonan";
 import { pelaksanaSeksi } from "@/lib/layanan/seksi";
 import { saringLuar } from "@/lib/layanan/tampil";
@@ -26,28 +26,13 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const b = await db.permohonan.findUnique({
-    where: { id }, include: { ...SERTA, barang_contoh: true, rujukan: true, asal: { select: { id: true, nomor_pksi: true } }, peninjauan: { where: { dibatalkan_pada: null }, select: { id: true, id_nadine: true } } },
+    where: { id }, include: { ...SERTA, importir: { include: { perusahaan: { select: { nama: true } } } }, barang_contoh: true, rujukan: true, asal: { select: { id: true, nomor_pksi: true } }, peninjauan: { where: { dibatalkan_pada: null }, select: { id: true, id_nadine: true } } },
   });
   if (!b) notFound();
   const libur = await ambilLibur();
-  const jenisTerlihat = await jenisDokumenTerlihat(p);
-  const dokumen = jenisTerlihat.length ? await db.dokumen.findMany({ where: { permohonan_id: id, dibatalkan_pada: null, jenis: { in: jenisTerlihat } }, orderBy: { diunggah_pada: "asc" } }) : [];
-
-  const daftarDokumen = dokumen.length > 0 && (
-    <ul className="rapat" style={{ listStyle: "none", margin: 0, padding: 0 }}>
-      {dokumen.map((d) => {
-        const tutup = alasanTertutup(d, p);
-        return (
-          <li key={d.id}>
-            {tutup ? <span>{d.nama_berkas}</span> : <a href={`/api/dokumen/${d.id}`}>{d.nama_berkas}</a>}
-            <div className="redup kecil">{JENIS_DOKUMEN[d.jenis]}, {Math.max(1, Math.round(d.ukuran / 1024)).toLocaleString("id-ID")} KB, {waktuLokal(d.diunggah_pada)}</div>
-            {d.status_pindai !== "bersih" && <div className="kecil">{d.status_pindai === "terinfeksi" ? <span className="tanda lewat">Mengandung virus, tidak bisa dibuka</span> : "Sedang dipindai antivirus"}</div>}
-            {d.pemilik_id === p.id && !b.dibatalkan_pada && <TombolKirim alamat={`/api/dokumen/${d.id}/batalkan`} nama="Tarik dokumen" berhasil="Dokumen ditarik." yakin="Tarik dokumen ini? Catatannya tetap tersimpan." />}
-          </li>
-        );
-      })}
-    </ul>
-  );
+  const saring = await dokumenTerlihat(p);
+  const dokumen = saring ? await db.dokumen.findMany({ where: { permohonan_id: id, ...saring }, orderBy: { diunggah_pada: "asc" } }) : [];
+  const daftarDokumen = dokumen.length > 0 && <DaftarDokumen dokumen={dokumen} id={p.id} bisaTarik={(d) => d.pemilik_id === p.id && !b.dibatalkan_pada} internal={p.peran !== "ptsp"} />;
 
   if (p.peran === "ptsp") {
     if (b.dibatalkan_pada) notFound();
@@ -92,7 +77,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   const ya = (x: boolean) => (x ? "Ya" : "Tidak");
   const pokok: [string, React.ReactNode][] = [
     ["Perusahaan", b.importir.nama], ["Alamat", b.importir.alamat], ["Telepon", b.importir.telepon], ["Email", b.importir.email],
-    ["NPWP", b.importir.npwp && dekripsi(b.importir.npwp)], ["Nomor identitas", b.importir.nomor_identitas], ["Nomor surat", b.nomor_surat],
+    ["NPWP", b.importir.npwp && dekripsi(b.importir.npwp)], ["Nomor identitas", b.importir.nomor_identitas], ["Akun importir", tu && (b.importir.perusahaan ? `Terlihat oleh akun ${b.importir.perusahaan.nama}` : "Belum terhubung ke akun")], ["Nomor surat", b.nomor_surat],
     ["Tanggal surat", b.tanggal_surat && tglPanjang(isi(b.tanggal_surat))], ["Diterima", tglPanjang(isi(b.tanggal_diterima))], ["Lengkap", tglPanjang(isi(b.tanggal_lengkap))],
     ["Merek dan tipe", b.merek], ["Data pendukung", b.data_pendukung], ["Pelabuhan pemasukan", b.pelabuhan], ["Penjelasan barang", b.uraian], ["Pendapat pos tarif", tampilPos(b.pos_pendapat)],
     ["Sedang diajukan PIB", ya(b.sedang_pib)], ["Sedang keberatan atau banding", ya(b.sedang_keberatan)],

@@ -2,11 +2,14 @@ import { z } from "zod";
 import { catatAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { Galat } from "@/lib/galat";
+import { milikPerusahaan } from "@/lib/layanan/importir";
 import { rute } from "@/lib/rute";
 
 // Dokumen salah unggah disembunyikan, bukan dihapus.
-export const POST = rute({ peran: ["tu", "pelaksana", "kasi"], skema: z.object({}) }, async ({ p, params }) => {
-  const { count } = await db.dokumen.updateMany({ where: { id: params.id, pemilik_id: p.id, dibatalkan_pada: null }, data: { dibatalkan_pada: new Date() } });
-  if (!count) throw new Galat("Hanya pengunggahnya yang bisa menarik dokumen ini.", 403);
+export const POST = rute({ peran: ["tu", "pelaksana", "kasi", "importir"], skema: z.object({}) }, async ({ p, params }) => {
+  // Importir hanya bisa menarik selama datanya masih diminta dan belum dicatat di Nadine.
+  const batas = p.peran === "importir" ? { dicatat_di_nadine: false, permohonan: { status: "permintaan_data" as const, ...milikPerusahaan(p) } } : {};
+  const { count } = await db.dokumen.updateMany({ where: { id: params.id, pemilik_id: p.id, dibatalkan_pada: null, ...batas }, data: { dibatalkan_pada: new Date() } });
+  if (!count) throw new Galat(p.peran === "importir" ? "Dokumen ini sudah dicatat petugas atau permintaan datanya sudah ditutup, sehingga tidak bisa ditarik." : "Hanya pengunggahnya yang bisa menarik dokumen ini.", 403);
   await catatAudit(db, p, "Menarik dokumen", "dokumen", params.id);
 });

@@ -7,8 +7,8 @@ import { NAMA_PERAN } from "@/lib/status";
 export const metadata: Metadata = { title: "Pengguna" };
 export default async function Pengguna() {
   await wajibPeran("admin");
-  const [orang, seksi] = await Promise.all([db.pengguna.findMany({ orderBy: [{ aktif: "desc" }, { nama: "asc" }] }), daftarSeksi()]);
-  const peran = Object.entries(NAMA_PERAN);
+  const [orang, seksi] = await Promise.all([db.pengguna.findMany({ where: { peran: { not: "importir" } }, orderBy: [{ aktif: "desc" }, { nama: "asc" }] }), daftarSeksi()]);
+  const peran = Object.entries(NAMA_PERAN).filter(([k]) => k !== "importir");
   return (
     <div className="tumpuk">
       <div className="baris antara"><h1>Pengguna</h1><FormPengguna peran={peran} seksi={seksi} /></div>

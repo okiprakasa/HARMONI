@@ -3,11 +3,12 @@ import { catatAudit, type Pelaku } from "@/lib/audit";
 import { db, type Koneksi, type Prisma } from "@/lib/db";
 import { Galat } from "@/lib/galat";
 import { enkripsi, hashKode, kodeVerifikasi } from "@/lib/kripto";
-import { kabariPegawai, kabariPemohon, kirimKodeVerifikasi } from "@/lib/notifikasi";
+import { kabariImportir, kabariPegawai, kabariPemohon, kirimKodeVerifikasi } from "@/lib/notifikasi";
 import { ambilLibur, barisBerlaku } from "@/lib/pengaturan";
 import { milikTu, namaLangkah, perluIsian, STATUS, statusLanjutan, sudahSelesai, type Status } from "@/lib/status";
 import { hariIni, isi, isiAtauNull, keDate, tglPanjang } from "@/lib/waktu";
 import type { PenggunaSesi } from "@/lib/sesi";
+import { perusahaanDari } from "./perusahaan";
 import { posTarif, type IsianPermohonan, type IsianStatus } from "./skema";
 
 export type Opsi = { kabari?: boolean };
@@ -79,7 +80,7 @@ export async function daftarkan(k: Koneksi, d: IsianPermohonan, pelaku: Pelaku, 
   const pokok = await dataPokok(k, d);
   const aturan = await barisBerlaku("aturan_jam", d.tanggal_diterima, k);
   const kode = kodeVerifikasi();
-  const importir = await k.importir.create({ data: { ...dataImportir(d), npwp: d.npwp ? enkripsi(d.npwp) : null } });
+  const importir = await k.importir.create({ data: { ...dataImportir(d), npwp: d.npwp ? enkripsi(d.npwp) : null, perusahaan_id: await perusahaanDari(k, d.nomor_identitas) } });
   const b = await k.permohonan.create({
     data: {
       ...pokok, kode_verifikasi: hashVerifikasi(d.id_nadine, kode), importir_id: importir.id,
@@ -105,7 +106,9 @@ export async function perbaiki(k: Koneksi, id: string, d: IsianPermohonan, pelak
     throw new Galat(`Tanggal diterima tidak boleh setelah kejadian berikutnya, ${tglPanjang(isi(berikut.tanggal_kejadian))}.`, 422, "tanggal_diterima");
   const kode = idBerubah ? kodeVerifikasi() : null;
   await k.permohonan.update({ where: { id }, data: { ...pokok, ...(kode ? { kode_verifikasi: hashVerifikasi(d.id_nadine, kode) } : {}) } });
-  await k.importir.update({ where: { id: b.importir_id }, data: { ...dataImportir(d), ...(d.npwp ? { npwp: enkripsi(d.npwp) } : {}) } });
+  // Tautan ke akun importir ikut berubah, supaya perusahaan lain tidak melihat berkas yang salah catat.
+  const perusahaan_id = d.nomor_identitas ? await perusahaanDari(k, d.nomor_identitas) : d.perusahaan === b.importir.nama && !b.importir.nomor_identitas ? b.importir.perusahaan_id : null;
+  await k.importir.update({ where: { id: b.importir_id }, data: { ...dataImportir(d), perusahaan_id, ...(d.npwp ? { npwp: enkripsi(d.npwp) } : {}) } });
   await k.riwayat_status.updateMany({ where: { permohonan_id: id, status: "terdaftar" }, data: { tanggal_kejadian: pokok.tanggal_diterima } });
   const ringkas = (x: typeof pokok) => ({
     id_nadine: x.id_nadine, nama_barang: x.nama_barang, tanggal_diterima: isi(x.tanggal_diterima), tanggal_lengkap: isi(x.tanggal_lengkap), seksi: x.seksi,
@@ -201,10 +204,13 @@ export async function pindahStatus(k: Koneksi, id: string, d: IsianStatus, pelak
   await catatAudit(k, pelaku, "Mengubah status", "permohonan", id, { status: b.status }, { status: d.ke, tanggal: d.tanggal });
 
   if (opsi.kabari) {
-    if (b.importir.email && STATUS[b.status].tahap !== tahap) await kabariPemohon(k, b, b.importir.email, r.id, tahap);
+    if (STATUS[b.status].tahap !== tahap) {
+      if (b.importir.email) await kabariPemohon(k, b, b.importir.email, r.id, tahap);
+      if (b.importir.perusahaan_id) await kabariImportir(k, b, b.importir.perusahaan_id, r.id, tahap);
+    }
     if (b.pelaksana_id && b.pelaksana_id !== pelaku.id) {
       await kabariPegawai(k, b.pelaksana_id, {
-        judul: "Status berubah", isi: `Ada perubahan status pada permohonan ${b.id_nadine}. Buka HARMONI untuk melihatnya.`, permohonan_id: id, riwayat_id: r.id,
+        judul: "Status berubah", isi: `Ada perubahan status pada permohonan ${b.id_nadine}. Buka HARMONI untuk melihatnya.`, permohonan_id: id, riwayat_id: r.id, telegram: true,
       });
     }
   }

@@ -10,6 +10,7 @@ import { penyimpanan } from "./penyimpanan";
 import { pindai } from "./pindai";
 import { hitungan, SERTA } from "./layanan/permohonan";
 import { naikkanTiket } from "./layanan/tiket";
+import { dengarkanTelegram, kirimTelegram } from "./telegram";
 import { hariIni } from "./waktu";
 
 const g = globalThis as { harmoniBoss?: PgBoss; harmoniMulai?: boolean };
@@ -28,10 +29,12 @@ export async function kirimSatu(id: string) {
   const selesai = (status: "terkirim" | "batal", galat: string | null = null) =>
     db.notifikasi.update({ where: { id }, data: { status, isi: null, galat, dikirim_pada: status === "terkirim" ? new Date() : null } });
   try {
-    if (!atur[n.kanal as "push" | "email"]) return void (await selesai("batal", "Saluran dimatikan di pengaturan."));
+    if (!atur[n.kanal as "push" | "email" | "telegram"]) return void (await selesai("batal", "Saluran dimatikan di pengaturan."));
     const isi = dekripsi(n.isi!);
     if (n.kanal === "email") await kirimEmail(n.email!, n.judul, isi);
-    else {
+    else if (n.kanal === "telegram") {
+      if (!(await kirimTelegram(n.pengguna_id!, `${n.judul}\n${isi}`))) return void (await selesai("batal", "Penerima belum terhubung ke Telegram."));
+    } else {
       if (!n.pengguna?.langganan.length || !n.pengguna.aktif) return void (await selesai("batal", "Penerima belum mengaktifkan notifikasi HP."));
       const vapidDetails = { subject: process.env.VAPID_KONTAK!, publicKey: process.env.VAPID_PUBLIC_KEY!, privateKey: process.env.VAPID_PRIVATE_KEY! };
       const hasil = await Promise.allSettled(
@@ -107,14 +110,17 @@ export async function mulaiPekerjaan() {
   boss.on("error", (e) => console.error("Antrean:", pesan(e)));
   try {
     await boss.start();
-    for (const q of ["kirim-notifikasi", "pindai-dokumen", "sapu", "harian"]) await boss.createQueue(q, { retryLimit: 5, retryDelay: 20, retryBackoff: true });
-    await boss.work<{ id: string }>("kirim-notifikasi", { pollingIntervalSeconds: 1 }, async (jobs) => { for (const j of jobs) await kirimSatu(j.data.id); });
+    // "short" menahan pekerjaan kembar untuk pesan yang sama selama yang pertama belum dimulai.
+    await boss.createQueue("kirim", { policy: "short", retryLimit: 5, retryDelay: 20, retryBackoff: true });
+    for (const q of ["pindai-dokumen", "sapu", "harian"]) await boss.createQueue(q, { retryLimit: 5, retryDelay: 20, retryBackoff: true });
+    await boss.work<{ id: string }>("kirim", { pollingIntervalSeconds: 1, batchSize: 10 }, async (jobs) => { await Promise.all(jobs.map((j) => kirimSatu(j.data.id))); });
     await boss.work<{ id: string }>("pindai-dokumen", { pollingIntervalSeconds: 1 }, async (jobs) => { for (const j of jobs) await pindaiSatu(j.data.id); });
     await boss.work("sapu", async () => { await sapu(); });
     await boss.work("harian", async () => { await periksaBatas(); await naikkanTiket(); await bersihkan(); await bangunkanAntrean(); });
     await boss.schedule("sapu", "* * * * *", null, { tz: "Asia/Jakarta" });
     await boss.schedule("harian", "0 7 * * *", null, { tz: "Asia/Jakarta" });
     g.harmoniBoss = boss;
+    void dengarkanTelegram();
     await boss.send("harian");
   } catch (e) {
     g.harmoniMulai = false;

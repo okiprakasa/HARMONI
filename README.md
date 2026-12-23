@@ -16,7 +16,7 @@ docker compose --profile lengkap up -d --build
 
 Buka http://localhost:3000. Kode masuk dan email pemohon muncul di kotak email uji, http://localhost:8025.
 
-Akun contoh: `tu`, `pelaksana1`, `kasi1`, `kasubdit`, `direktur`, `ptsp`, `admin`, semuanya `@contoh.go.id`.
+Akun contoh: `tu`, `pelaksana1`, `kasi1`, `kasubdit`, `direktur`, `ptsp`, `admin`, semuanya `@contoh.go.id`. Akun importir: `importir1` dan `importir2` `@perusahaan.contoh`.
 
 ## Mengembangkan
 
