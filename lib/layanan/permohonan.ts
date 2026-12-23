@@ -5,7 +5,7 @@ import { Galat } from "@/lib/galat";
 import { enkripsi, hashKode, kodeVerifikasi } from "@/lib/kripto";
 import { kabariImportir, kabariPegawai, kabariPemohon, kirimKodeVerifikasi } from "@/lib/notifikasi";
 import { ambilLibur, barisBerlaku } from "@/lib/pengaturan";
-import { kembali, milikTu, namaLangkah, perluIsian, STATUS, statusLanjutan, sudahSelesai, type Status } from "@/lib/status";
+import { KEPUTUSAN, kembali, milikTu, namaLangkah, perluIsian, STATUS, statusLanjutan, sudahSelesai, type Status } from "@/lib/status";
 import { hariIni, isi, isiAtauNull, keDate, tglPanjang } from "@/lib/waktu";
 import type { PenggunaSesi } from "@/lib/sesi";
 import { segarkanArsip, segarkanKajian } from "./ciri";
@@ -105,6 +105,8 @@ export async function daftarkan(k: Koneksi, d: IsianPermohonan, pelaku: Pelaku, 
 
 export async function perbaiki(k: Koneksi, id: string, d: IsianPermohonan, pelaku: Pelaku) {
   const b = await kunciBerkas(k, id);
+  // Formulir yang dibuka sebelum Kasi memindahkan berkas tidak boleh mengembalikannya ke seksi lama.
+  if (d.seksi_semula !== undefined && d.seksi_semula !== (b.seksi ?? "")) throw new Galat("Seksi berkas ini baru saja diubah orang lain. Muat ulang halaman, lalu simpan lagi.", 409);
   // Kode terikat pada ID Nadine. Email yang diganti juga butuh kode baru, karena kode lama mungkin sudah sampai ke orang lain.
   const idBerubah = d.id_nadine !== b.id_nadine, emailBerubah = d.email !== b.importir.email;
   if (idBerubah) await pastikanIdKosong(k, d.id_nadine, id);
@@ -276,6 +278,8 @@ export async function urungkan(k: Koneksi, id: string, dari: Status, p: Pengguna
   await k.permintaan_data.updateMany({ where: { riwayat_selesai_id: akhir.id }, data: { tanggal_lengkap: null, riwayat_selesai_id: null } });
   await k.uji_lab.updateMany({ where: { riwayat_id: akhir.id }, data: { dibatalkan_pada: kini } });
   await k.uji_lab.updateMany({ where: { riwayat_selesai_id: akhir.id }, data: { nomor_shpib: null, tanggal_shpib: null, riwayat_selesai_id: null } });
+  // Keputusannya batal, jadi berkasnya kembali menjadi konsep sampai dibuka lagi dengan sengaja.
+  await k.dokumen.updateMany({ where: { permohonan_id: id, jenis: { in: Object.keys(KEPUTUSAN) } }, data: { dibuka_pada: null } });
   await k.notifikasi.updateMany({ where: { riwayat_id: akhir.id, status: "antre" }, data: { status: "batal", isi: null } });
   await k.permohonan.update({
     where: { id },
@@ -346,6 +350,12 @@ export async function perbaikiNomor(k: Koneksi, id: string, d: { riwayat_id: str
     penetapan = { sebelum: { tanggal: isi(b.tanggal_pksi!), pos_tetap: b.pos_tetap }, sesudah: { tanggal, pos_tetap: pos?.data ?? b.pos_tetap } };
     await k.permohonan.update({ where: { id }, data: { nomor_pksi: nomor, tanggal_pksi: keDate(tanggal), pos_tetap: pos?.data ?? b.pos_tetap } });
     await k.riwayat_status.update({ where: { id: r.id }, data: { tanggal_kejadian: keDate(tanggal) } });
+    if (lama !== nomor) {
+      // Peninjauan yang tadinya tertaut karena nomor yang salah dilepas, lalu dicarikan PKSI yang memang bernomor itu.
+      await k.permohonan.updateMany({ where: { asal_id: id, nomor_pksi_asal: lama }, data: { asal_id: null } });
+      const benar = lama && (await k.permohonan.findFirst({ where: { nomor_pksi: lama, status: "terbit", dibatalkan_pada: null, NOT: { id } }, select: { id: true } }));
+      if (benar) await k.permohonan.updateMany({ where: { nomor_pksi_asal: lama, asal_id: null, dibatalkan_pada: null, NOT: { id: benar.id } }, data: { asal_id: benar.id } });
+    }
     await k.permohonan.updateMany({ where: { nomor_pksi_asal: nomor, asal_id: null, dibatalkan_pada: null, NOT: { id } }, data: { asal_id: id } });
   } else if (r?.status === "ditolak") {
     lama = b.nomor_tolak;

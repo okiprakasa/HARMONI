@@ -25,7 +25,7 @@ periksa_isian() {
   local kurang=""
   for n in APP_URL SMTP_HOST EMAIL_PENGIRIM VAPID_KONTAK FOLDER_CADANGAN; do [ -n "$(nilai "$n")" ] || kurang="$kurang $n"; done
   [ -z "$kurang" ] || { echo "Isi dulu di $ENV:$kurang"; exit 1; }
-  local dolar; dolar=$(grep -E "^[A-Z_]+=[^'].*\\$" "$ENV" | cut -d= -f1 || true)
+  local dolar; dolar=$(grep -E "^[A-Z_]+=([^'].*)?\\$" "$ENV" | cut -d= -f1 || true)
   [ -z "$dolar" ] || { echo "Isian ini memuat tanda dolar dan harus diapit tanda kutip tunggal, misalnya SMTP_PASS='rahasia': "$dolar; exit 1; }
 }
 # Folder yang tidak benar-benar tersambung ke server ini membuat cadangan hilang tanpa disadari.
@@ -95,10 +95,11 @@ ISI
   pulihkan)
     periksa_isian
     berkas=${2:-$(cat "$(nilai FOLDER_CADANGAN)/terakhir")}; cap=$(date +%s); baru="harmoni_baru_$cap"; lama="harmoni_lama_$cap"
-    [ -e "$(nilai FOLDER_CADANGAN)/db/$berkas" ] || { echo "Cadangan $berkas tidak ada di $(nilai FOLDER_CADANGAN)/db."; exit 1; }
+    dc up -d db cadangan
+    # Diperiksa dari dalam wadah, karena isi folder cadangan hanya bisa dibuka root.
+    dc exec -T cadangan test -e "/cadangan/db/$berkas" || { echo "Cadangan $berkas tidak ada di $(nilai FOLDER_CADANGAN)/db."; exit 1; }
     echo "Isi HARMONI akan kembali ke cadangan $berkas. Data sesudahnya tidak terlihat lagi di aplikasi, tetapi tetap disimpan di basis data $lama."
     if [ "${3:-}" != --ya ]; then read -r -p "Ketik PULIHKAN untuk melanjutkan: " jawab; [ "$jawab" = PULIHKAN ] || { echo "Dibatalkan. Tidak ada yang berubah."; exit 1; }; fi
-    dc up -d db cadangan
     # Aplikasi tetap berjalan sampai basis data barunya siap.
     dc exec -T cadangan sh /skrip/pulihkan.sh "$berkas" "$baru"
     dc run --rm -T pulih

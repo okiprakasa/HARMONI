@@ -49,6 +49,7 @@ export function FormPermohonan({ id, awal: bawaan = {}, centang = {}, hariIni, s
       }}
     >
       <p className="redup">Empat isian bertanda wajib harus diisi. Sisanya boleh menyusul.</p>
+      {id && <input type="hidden" name="seksi_semula" value={bawaan.seksi ?? ""} />}
       <fieldset className="lembar">
         <legend>Naskah</legend>
         <div className="kisi">
@@ -59,7 +60,7 @@ export function FormPermohonan({ id, awal: bawaan = {}, centang = {}, hariIni, s
           <Isian {...s("tanggal_surat")} type="date" max={hariIni} label="Tanggal permohonan" />
           <Isian {...s("tanggal_diterima")} defaultValue={awal.tanggal_diterima || hariIni} type="date" max={hariIni} label="Tanggal diterima (wajib)" aria-required />
           <Isian {...s("tanggal_lengkap")} type="date" max={hariIni} label="Tanggal lengkap" bantu="Kosongkan bila sama dengan tanggal diterima. Hitungan 30 hari kerja memakai tanggal ini." />
-          {seksiTerkunci ? <div className="isian"><span className="label">Seksi</span><p>{seksiTerkunci}</p><small>Berkas sudah dibagikan. Hanya Kasi yang bisa memindahkannya ke seksi lain.</small></div> : <Bungkus nama="seksi" label="Seksi tujuan" bantu="Boleh kosong bila disposisi belum turun."><select {...sifat("seksi", galat, true)} defaultValue={awal.seksi ?? ""}><option value="">Belum ditentukan</option>{seksi.map((x) => <option key={x}>{x}</option>)}</select></Bungkus>}
+          {seksiTerkunci ? <div className="isian"><span className="label">Seksi</span><p>{seksiTerkunci}</p><input type="hidden" name="seksi" value={seksiTerkunci} /><small>Berkas sudah dibagikan. Hanya Kasi yang bisa memindahkannya ke seksi lain.</small></div> : <Bungkus nama="seksi" label="Seksi tujuan" bantu="Boleh kosong bila disposisi belum turun."><select {...sifat("seksi", galat, true)} defaultValue={awal.seksi ?? ""}><option value="">Belum ditentukan</option>{seksi.map((x) => <option key={x}>{x}</option>)}</select></Bungkus>}
         </div>
       </fieldset>
       <fieldset className="lembar">

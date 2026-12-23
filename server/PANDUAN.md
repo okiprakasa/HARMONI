@@ -36,6 +36,8 @@ Tanpa jaringan keluar, aplikasi tetap berjalan. Yang berhenti hanya notifikasi H
    ./server/harmoni admin "Nama Lengkap" nama@alamat-resmi
    ```
 
+   Domain alamat admin itu otomatis menjadi domain email dinas yang boleh menerima kode masuk. Bila alamatnya salah ketik, ulangi perintah yang sama sebelum adminnya pernah masuk.
+
 6. Pasang proksi HTTPS (bagian berikutnya), lalu masuk sebagai admin dan isi: pengguna, hari libur, dasar tertulis aturan jam, dan kolom yang tampil untuk PTSP.
 
 Server resmi mulai dengan basis data kosong. Data contoh dari prototipe tidak ikut.
@@ -102,7 +104,7 @@ Tanpa nama berkas, yang dipakai cadangan terakhir. Untuk memilih yang lain, tuli
 
 **Pindah ke server baru:**
 
-1. Salin folder cadangan ke server baru.
+1. Salin folder cadangan ke server baru. Isinya hanya bisa dibaca root, jadi pakai `sudo`.
 2. Jalankan `siapkan` dengan versi yang sama, isi `.env.server`, lalu ganti `KUNCI_RAHASIA`, `VAPID_PUBLIC_KEY`, dan `VAPID_PRIVATE_KEY` dengan nilai dari server lama.
 3. Jalankan `pasang`, lalu `pulihkan`.
 

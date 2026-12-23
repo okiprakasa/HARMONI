@@ -42,6 +42,7 @@ export const skemaPermohonan = z
     tanggal_diterima: tanggal("Tanggal diterima"),
     tanggal_lengkap: tanggalOpsional("Tanggal lengkap"),
     seksi: opsional(100),
+    seksi_semula: z.string().max(100).optional(),
   })
   .superRefine((d, c) => {
     if (d.jenis === "peninjauan" && !d.nomor_pksi_asal)

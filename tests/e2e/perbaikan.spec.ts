@@ -55,6 +55,15 @@ test("Kasi memindahkan berkas ke seksi lain, dan TU tidak bisa menggesernya sete
   await expect(page).toHaveURL(/\/berkas$/);
   expect(await db.permohonan.findUniqueOrThrow({ where: { id: b.id }, select: { seksi: true, pelaksana_id: true } })).toEqual({ seksi: "Seksi Contoh II", pelaksana_id: null });
   expect(await db.notifikasi.count({ where: { permohonan_id: b.id, judul: "Berkas dipindahkan" } })).toBeGreaterThanOrEqual(2);
+  // Formulir TU yang dibuka sebelum pemindahan tidak mengembalikan seksinya.
+  await masuk(context, "tu");
+  const lama = await kirim(page.request, `/api/permohonan/${b.id}`, { id_nadine: b.id_nadine, perusahaan: "PT Uji Contoh", nama_barang: "Barang Uji Contoh", tanggal_diterima: "2026-08-06", seksi: "Seksi Contoh I", seksi_semula: "Seksi Contoh I" }, "PUT");
+  expect(lama.status()).toBe(409);
+  await page.goto(`/permohonan/${b.id}/perbaiki`);
+  await page.getByLabel("Merek dan tipe atau model").fill("Merek Contoh");
+  await page.getByRole("button", { name: "Simpan perbaikan" }).click();
+  await expect(page.getByText("Perbaikan tersimpan.")).toBeVisible();
+  expect((await db.permohonan.findUniqueOrThrow({ where: { id: b.id } })).seksi).toBe("Seksi Contoh II");
 });
 
 test("lembar arsip menjadi Diganti setelah peninjauannya terbit, dan nomor PKSI tidak bisa kembar", async ({ page, context }) => {
@@ -155,4 +164,23 @@ test("yang cocok semua katanya tetap ditemukan di antara ratusan yang hanya coco
     // Ditandai batal supaya tidak memenuhi daftar pada uji lain.
     await db.kajian.updateMany({ where: { nama_barang: { contains: u } }, data: { dibatalkan_pada: new Date() } });
   }
+});
+
+test("berkas PKSI kembali menjadi konsep saat terbitnya diurungkan, dan peninjauan mengikuti nomor yang dibetulkan", async ({ page, context }) => {
+  const r = page.request, b = await dipegang(context, r, { perusahaan: "PT Tekstil Contoh Raya", nomor_identitas: "CTH-0002" }), salah = `KEP-S${b.id_nadine}`, benar = `KEP-B${b.id_nadine}`;
+  await pindah(r, b.id, sampaiTerbit(salah));
+  const { id } = await unggah(r, `/api/permohonan/${b.id}/dokumen`, "pksi.docx", [`PKSI ${b.id_nadine}`], { jenis: "pksi" });
+  await db.dokumen.update({ where: { id }, data: { status_pindai: "bersih" } });
+  const lihat = async () => { await masuk(context, "importir2@perusahaan.contoh"); const kode = (await r.get(`/api/dokumen/${id}`)).status(); await masuk(context, "pelaksana1"); return kode; };
+  expect(await lihat()).toBe(200);
+  expect((await kirim(r, `/api/permohonan/${b.id}/urungkan`, { dari: "terbit" })).status()).toBe(200);
+  await pindah(r, b.id, sampaiTerbit(salah).slice(3));
+  expect(await lihat(), "tidak terbuka sendiri lagi").toBe(404);
+  await page.goto("/berkas");
+  await expect(page.locator("section").filter({ hasText: "belum terbuka untuk pemohon" }).getByText(b.id_nadine, { exact: true })).toBeVisible();
+  const tinjau = await dipegang(context, r, { jenis: "peninjauan", nomor_pksi_asal: salah }), asal = async () => (await db.permohonan.findUniqueOrThrow({ where: { id: tinjau.id } })).asal_id;
+  expect(await asal()).toBe(b.id);
+  const riwayat = await db.riwayat_status.findFirstOrThrow({ where: { permohonan_id: b.id, status: "terbit", dibatalkan_pada: null } });
+  expect((await kirim(r, `/api/permohonan/${b.id}/nomor`, { riwayat_id: riwayat.id, nomor: benar }, "PUT")).status()).toBe(200);
+  expect(await asal(), "nomor yang ditinjau bukan lagi nomor berkas ini").toBeNull();
 });

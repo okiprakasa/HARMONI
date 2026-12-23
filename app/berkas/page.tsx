@@ -10,7 +10,7 @@ import { ringkasanMenunggu } from "@/lib/layanan/ringkasan";
 import { pelaksanaSeksi } from "@/lib/layanan/seksi";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
-import { STATUS } from "@/lib/status";
+import { KEPUTUSAN, STATUS } from "@/lib/status";
 import { hariIni } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Berkas" };
@@ -23,7 +23,7 @@ export default async function Berkas() {
       where: { dibatalkan_pada: null, status: { notIn: ["terbit", "ditolak"] }, ...(kasi ? { OR: [{ seksi: p.seksi }, { seksi: null }] } : { pelaksana_id: p.id }) }, include: SERTA,
     }),
     kasi ? pelaksanaSeksi(p.seksi) : [],
-    kasi ? [] : db.permohonan.findMany({ where: { pelaksana_id: p.id, dibatalkan_pada: null, status: "terbit", dokumen: { none: { jenis: "pksi", dibatalkan_pada: null, dibuka_pada: { not: null } } } }, orderBy: { tanggal_pksi: "desc" }, take: 10, select: { id: true, id_nadine: true, nama_barang: true, nomor_pksi: true } }),
+    kasi ? [] : db.permohonan.findMany({ where: { pelaksana_id: p.id, dibatalkan_pada: null, OR: Object.entries(KEPUTUSAN).map(([jenis, status]) => ({ status, dokumen: { none: { jenis, dibatalkan_pada: null, dibuka_pada: { not: null } } } })) }, orderBy: { tanggal_diterima: "desc" }, take: 10, select: { id: true, id_nadine: true, nama_barang: true, status: true, nomor_pksi: true, nomor_tolak: true } }),
     ambilPengaturan("berkas"),
     db.tiket.count({ where: { status: "menunggu", ...(kasi ? { naik_pada: { not: null } } : {}) } }),
     kasi ? jumlahUsulanFaq() : 0,
@@ -62,14 +62,14 @@ export default async function Berkas() {
       ))}
       {tanpaPksi.length > 0 && (
         <section className="rapat">
-          <h2>PKSI terbit, berkasnya belum terbuka untuk pemohon</h2>
-          <p className="redup">Unggah PKSI yang sudah ditandatangani. Bila berkasnya sudah diunggah sebelum terbit, buka permohonannya lalu pilih "Buka untuk pemohon".</p>
+          <h2>Sudah diputus, berkasnya belum terbuka untuk pemohon</h2>
+          <p className="redup">Unggah PKSI atau surat penolakan yang sudah ditandatangani. Bila berkasnya sudah diunggah sebelum keputusannya dicatat, buka permohonannya lalu pilih "Buka untuk pemohon".</p>
           <ul className="daftar">
             {tanpaPksi.map((b) => (
               <li key={b.id} className="berkas">
                 <div><Link className="judul-berkas" href={`/permohonan/${b.id}`} prefetch={false}>{b.nama_barang}</Link><div className="redup kecil">{b.id_nadine}</div></div>
-                <div className="kecil">{b.nomor_pksi}</div>
-                <UnggahDokumen id={b.id} jenis={[["pksi", "PKSI"]]} maks={maks_mb} nama="Unggah PKSI" untuk={b.nama_barang} />
+                <div className="kecil">{b.nomor_pksi ?? b.nomor_tolak}</div>
+                <UnggahDokumen id={b.id} jenis={b.status === "terbit" ? [["pksi", "PKSI"]] : [["surat_penolakan", "Surat penolakan"]]} maks={maks_mb} nama={b.status === "terbit" ? "Unggah PKSI" : "Unggah surat penolakan"} untuk={b.nama_barang} />
               </li>
             ))}
           </ul>
