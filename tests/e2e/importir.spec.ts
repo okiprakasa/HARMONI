@@ -1,8 +1,9 @@
 import { createServer } from "node:http";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { berkasId, daftar, db, idBaru, kirim, masuk, surat } from "./bantu";
+import { ALAMAT, PORT_BOT } from "./lingkungan.mjs";
 
-const ASAL = { origin: "http://localhost:3100" };
+const ASAL = { origin: ALAMAT };
 const [SATU, DUA] = ["importir1@perusahaan.contoh", "importir2@perusahaan.contoh"];
 const unggah = (r: APIRequestContext, id: string, nama: string, jenis = "data_tambahan") =>
   r.post(`/api/permohonan/${id}/dokumen`, { headers: ASAL, multipart: { jenis, berkas: { name: nama, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n${nama} ${idBaru()}\n%%EOF`) } } });
@@ -180,7 +181,7 @@ test("Telegram: mati sejak awal, dan pesannya hanya kalimat umum setelah dinyala
       setTimeout(() => r.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true, result })), 200);
     });
   });
-  await new Promise<void>((s) => bot.listen(3199, "127.0.0.1", s));
+  await new Promise<void>((s) => bot.listen(PORT_BOT, "127.0.0.1", s));
   const atur = (telegram: boolean) => kirim(page.request, "/api/pengaturan", { kunci: "notifikasi", berlaku_mulai: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date()), dasar_tertulis: "Uji Telegram", nilai: { push: true, email: true, telegram, tunda_detik: 0 } });
   try {
     await masuk(context, "admin");

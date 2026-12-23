@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KotakCari } from "@/komponen/kotak-cari";
+import { TabCari } from "@/komponen/tab-cari";
 import { kerjaTu, type KerjaTu } from "@/lib/layanan/kerja-tu";
 import { cari } from "@/lib/layanan/tampil";
 import { wajibPeran } from "@/lib/sesi";
@@ -11,6 +12,7 @@ export default async function Cari() {
   const [awal, kerja] = await Promise.all([cari("", p, 15), p.peran === "tu" ? kerjaTu() : null]);
   return (
     <div className="tumpuk">
+      {p.peran !== "ptsp" && <TabCari kini="/cari" />}
       <h1 className="sr">Cari</h1>
       <KotakCari awal={awal} bantu="ID Nadine, nama perusahaan, nama barang, atau nomor PKSI. Hasil muncul saat Anda mengetik.">
         {kerja && (kerja.berkas.length > 0 || kerja.akun > 0 || kerja.dokumen > 0) && (

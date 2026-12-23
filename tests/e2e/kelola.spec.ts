@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import writeExcelFile from "write-excel-file/node";
 import { berkasId, daftar, db, idBaru, kirim, masuk } from "./bantu";
-const ASAL = { origin: "http://localhost:3100" };
+import { ALAMAT } from "./lingkungan.mjs";
+const ASAL = { origin: ALAMAT };
 
 test("FAQ awal tampil, suntingan baru tayang setelah disetujui Kasi", async ({ page, context, browser }) => {
   const umum = await browser.newPage();

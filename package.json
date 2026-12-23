@@ -44,7 +44,8 @@
     "data-contoh": "prisma db seed",
     "tipe": "tsc --noEmit",
     "uji": "vitest run",
-    "uji:e2e": "playwright test"
+    "uji:e2e": "playwright test",
+    "uji:alur": "node scripts/uji-alur.mjs"
   },
   "engines": {
     "node": ">=24"

@@ -56,6 +56,19 @@ enum StatusPengajuan {
   ditolak
 }
 
+enum StatusBaca {
+  tidak_perlu
+  menunggu
+  terbaca
+  gagal
+}
+
+enum StatusTag {
+  usulan
+  disetujui
+  dibuang
+}
+
 enum StatusTiket {
   menunggu
   dijawab
@@ -79,17 +92,18 @@ model pengguna {
   perusahaan_id String?  @db.Uuid // wajib untuk importir, dijaga di migrasi SQL
   dibuat_pada   DateTime @default(now()) @db.Timestamptz
 
-  perusahaan     perusahaan?      @relation(fields: [perusahaan_id], references: [id])
-  telegram       telegram?
-  sesi           sesi[]
-  berkas         permohonan[]     @relation("pelaksana")
-  riwayat        riwayat_status[]
-  langganan      langganan_push[]
-  notifikasi     notifikasi[]
-  tiket_dibuat   tiket[]          @relation("pembuat")
-  tiket_dipegang tiket[]          @relation("petugas")
-  pesan_tiket    pesan_tiket[]
-  piket          piket[]
+  perusahaan      perusahaan?       @relation(fields: [perusahaan_id], references: [id])
+  telegram        telegram?
+  sesi            sesi[]
+  berkas          permohonan[]      @relation("pelaksana")
+  riwayat         riwayat_status[]
+  langganan       langganan_push[]
+  notifikasi      notifikasi[]
+  tiket_dibuat    tiket[]           @relation("pembuat")
+  tiket_dipegang  tiket[]           @relation("petugas")
+  pesan_tiket     pesan_tiket[]
+  piket           piket[]
+  catatan_belajar catatan_belajar[]
 }
 
 model otp {
@@ -215,6 +229,7 @@ model permohonan {
   uji_lab         uji_lab[]
   barang_contoh   barang_contoh?
   dokumen         dokumen[]
+  kajian          kajian?
   rujukan         rujukan_nadine[]
   notifikasi      notifikasi[]
   tiket           tiket[]
@@ -299,7 +314,8 @@ model rujukan_nadine {
 
 model dokumen {
   id                String       @id @default(uuid(7)) @db.Uuid
-  permohonan_id     String       @db.Uuid
+  permohonan_id     String?      @db.Uuid // kosong bila dari arsip
+  kajian_id         String?      @db.Uuid
   jenis             String
   nama_berkas       String
   tipe              String
@@ -311,9 +327,15 @@ model dokumen {
   dicatat_di_nadine Boolean      @default(true)
   diunggah_pada     DateTime     @default(now()) @db.Timestamptz
   dibatalkan_pada   DateTime?    @db.Timestamptz
-  permohonan        permohonan   @relation(fields: [permohonan_id], references: [id])
+  status_baca       StatusBaca   @default(tidak_perlu)
+  lewat_ocr         Boolean      @default(false)
+  teks              String? // hasil baca, hanya untuk pencarian di server sendiri
+  permohonan        permohonan?  @relation(fields: [permohonan_id], references: [id])
+  kajian            kajian?      @relation(fields: [kajian_id], references: [id])
+  tag               tag[]
 
   @@index([permohonan_id])
+  @@index([kajian_id])
 }
 
 model hari_libur {
@@ -459,4 +481,136 @@ model log_audit {
 
   @@index([waktu])
   @@index([objek_id])
+}
+
+model kajian {
+  id              String                @id @default(uuid(7)) @db.Uuid
+  permohonan_id   String?               @unique @db.Uuid
+  nama_barang     String
+  bentuk          String?
+  komposisi       String?
+  fungsi          String?
+  proses          String?
+  kemasan         String?
+  // Bila tertaut ke permohonan, nomor, tanggal, dan pos dibaca dari permohonannya.
+  nomor_pksi      String?
+  tanggal_pksi    DateTime?             @db.Date
+  pos_tarif       String?
+  kumhs           String?
+  catatan_pos     String?
+  nomor_shpib     String?
+  data_teknis     String?
+  titik_kritis    String?
+  mudah_keliru    String?
+  diganti_pada    DateTime?             @db.Date
+  diganti_alasan  String?
+  tinjau_pada     DateTime?             @db.Date
+  tinjau_alasan   String?
+  teks_cari       String                @default("")
+  ciri            Json                  @default("{}")
+  diperiksa_pada  DateTime?             @db.Timestamptz
+  diperiksa_oleh  String?               @db.Uuid
+  dibuat_oleh     String?               @db.Uuid
+  dibuat_pada     DateTime              @default(now()) @db.Timestamptz
+  diubah_pada     DateTime              @updatedAt @db.Timestamptz
+  dibatalkan_pada DateTime?             @db.Timestamptz
+  permohonan      permohonan?           @relation(fields: [permohonan_id], references: [id])
+  pos             pos_dipertimbangkan[]
+  dokumen         dokumen[]
+  tag             tag[]
+  rujukan         rujukan[]
+  catatan         catatan_belajar[]
+  ringkasan       ringkasan?
+
+  @@index([pos_tarif])
+  @@index([nomor_pksi])
+  @@index([dibuat_pada])
+}
+
+model pos_dipertimbangkan {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  kajian_id String  @db.Uuid
+  urutan    Int
+  pos       String
+  uraian    String?
+  dipilih   Boolean
+  alasan    String
+  kajian    kajian  @relation(fields: [kajian_id], references: [id])
+
+  @@index([kajian_id])
+}
+
+model rujukan {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  jenis           String
+  judul           String
+  penulis         String
+  tahun           Int?
+  nomor           String?
+  tautan          String?
+  diakses         DateTime? @db.Date
+  ringkasan       String
+  pos             String?
+  dibuat_oleh     String    @db.Uuid
+  dibuat_pada     DateTime  @default(now()) @db.Timestamptz
+  dibatalkan_pada DateTime? @db.Timestamptz
+  kajian          kajian[]
+}
+
+model catatan_belajar {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  kajian_id       String?   @db.Uuid
+  judul           String
+  isi             String
+  pos             String?
+  penulis_id      String    @db.Uuid
+  dibuat_pada     DateTime  @default(now()) @db.Timestamptz
+  dibatalkan_pada DateTime? @db.Timestamptz
+  kajian          kajian?   @relation(fields: [kajian_id], references: [id])
+  penulis         pengguna  @relation(fields: [penulis_id], references: [id])
+
+  @@index([kajian_id])
+}
+
+/// Usulan dari pembacaan berkas. Baru dipakai sebagai ciri kajian setelah disetujui analis.
+model tag {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  kajian_id       String    @db.Uuid
+  dokumen_id      String?   @db.Uuid
+  jenis           String
+  nilai           String
+  kutipan         String?
+  asal            String // aturan, ai, atau analis
+  status          StatusTag @default(usulan)
+  diputuskan_oleh String?   @db.Uuid
+  diputuskan_pada DateTime? @db.Timestamptz
+  kajian          kajian    @relation(fields: [kajian_id], references: [id])
+  dokumen         dokumen?  @relation(fields: [dokumen_id], references: [id])
+
+  @@unique([kajian_id, jenis, nilai])
+  @@index([jenis, nilai])
+}
+
+model padanan_istilah {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  jenis       String // komposisi, fungsi, bentuk, atau umum
+  istilah     String   @unique
+  padanan     String[]
+  diubah_pada DateTime @updatedAt @db.Timestamptz
+}
+
+/// Satu-satunya bagian kajian yang terlihat PTSP.
+model ringkasan {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  kajian_id      String    @unique @db.Uuid
+  jenis_barang   String
+  pos            String
+  alasan         String
+  status         StatusFaq @default(menunggu)
+  usulan         Json? // perubahan pada ringkasan tayang yang menunggu persetujuan
+  alasan_kembali String?
+  diusulkan_oleh String    @db.Uuid
+  disetujui_oleh String?   @db.Uuid
+  disetujui_pada DateTime? @db.Timestamptz
+  kajian         kajian    @relation(fields: [kajian_id], references: [id])
 }

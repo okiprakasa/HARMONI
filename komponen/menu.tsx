@@ -10,7 +10,8 @@ function Menunggu() {
 
 export function Menu({ butir }: { butir: Butir[] }) {
   const jalur = usePathname();
-  const cocok = butir.filter((b) => jalur === b.ke || (b.ke !== "/" && jalur.startsWith(`${b.ke}/`))).sort((a, b) => b.ke.length - a.ke.length)[0];
+  const di = (ke?: string) => Boolean(ke) && (jalur === ke || (ke !== "/" && jalur.startsWith(`${ke}/`)));
+  const cocok = butir.filter((b) => di(b.ke) || di(b.juga)).sort((a, b) => b.ke.length - a.ke.length)[0];
   return (
     <nav className="menu" aria-label="Menu utama">
       <ul>

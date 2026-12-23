@@ -64,7 +64,7 @@ export function FormDialog({ alamat, cara, tombol, judul, simpan, berhasil, teta
 }
 
 /** Satu tombol, satu tindakan, tanpa isian. Tindakan yang sulit dibatalkan ditanyakan dulu. */
-export function TombolKirim({ alamat, cara, isi = {}, nama, berhasil, gaya = "tombol polos", yakin, untuk }: { alamat: string; cara?: string; isi?: unknown; nama: string; berhasil: string; gaya?: string; yakin?: string; untuk?: string }) {
+export function TombolKirim({ alamat, cara, isi = {}, nama, berhasil, gaya = "tombol polos", yakin, untuk, lanjut }: { alamat: string; cara?: string; isi?: unknown; nama: string; berhasil: string; gaya?: string; yakin?: string; untuk?: string; lanjut?: string }) {
   const router = useRouter();
   const kabar = useKabar();
   const [tanya, setTanya] = useState(false);
@@ -73,6 +73,7 @@ export function TombolKirim({ alamat, cara, isi = {}, nama, berhasil, gaya = "to
     if (!(await jalankan(alamat, isi, cara))) return;
     setTanya(false);
     kabar({ teks: berhasil });
+    if (lanjut) router.push(lanjut);
     router.refresh();
   };
   return (

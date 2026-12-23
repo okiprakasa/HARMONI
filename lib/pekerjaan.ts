@@ -8,6 +8,7 @@ import { hitungHariKerja, type AturanJam } from "./hari-kerja";
 import { dekripsi } from "./kripto";
 import { kabariSemua, pemegang } from "./layanan/penerima";
 import { bangunkanAntrean, ingatkanImportir } from "./notifikasi";
+import { bacaSemua, susunUlangSemua } from "./pustaka/pembaca";
 import { ambilLibur, ambilPengaturan } from "./pengaturan";
 import { penyimpanan } from "./penyimpanan";
 import { pindai } from "./pindai";
@@ -70,6 +71,7 @@ export async function pindaiSatu(id: string) {
   if (!d || d.status_pindai !== "menunggu") return;
   const hasil = await pindai(await penyimpanan.baca(d.kunci_simpan));
   await db.dokumen.update({ where: { id }, data: { status_pindai: hasil } });
+  if (hasil === "bersih" && d.status_baca === "menunggu") await bacaSegera();
   if (hasil === "terinfeksi") await catatAudit(db, SISTEM, "Menahan dokumen terinfeksi", "dokumen", id, null, { permohonan_id: d.permohonan_id });
 }
 
@@ -116,6 +118,13 @@ export async function pindaiSegera(id: string) {
   await g.harmoniBoss?.send("pindai-dokumen", { id }).catch((e) => console.error("Antrean pindai belum siap:", pesan(e)));
 }
 
+export async function bacaSegera() {
+  await g.harmoniBoss?.send("baca-berkas").catch((e) => console.error("Antrean baca belum siap:", pesan(e)));
+}
+export async function susunUlangSegera() {
+  await g.harmoniBoss?.send("susun-ulang").catch((e) => console.error("Antrean susun ulang belum siap:", pesan(e)));
+}
+
 export async function mulaiPekerjaan() {
   if (g.harmoniMulai) return;
   g.harmoniMulai = true;
@@ -125,11 +134,14 @@ export async function mulaiPekerjaan() {
     await boss.start();
     // "short" menahan pekerjaan kembar untuk pesan yang sama selama yang pertama belum dimulai.
     await boss.createQueue("kirim", { policy: "short", retryLimit: 5, retryDelay: 20, retryBackoff: true });
+    for (const q of ["baca-berkas", "susun-ulang"]) await boss.createQueue(q, { policy: "short", retryLimit: 2, retryDelay: 20 });
     for (const q of ["pindai-dokumen", "sapu", "sapu-pindai", "harian"]) await boss.createQueue(q, { retryLimit: 5, retryDelay: 20, retryBackoff: true });
     await boss.work<{ id: string }>("kirim", { pollingIntervalSeconds: 1, batchSize: 10 }, async (jobs) => { await Promise.all(jobs.map((j) => kirimSatu(j.data.id))); });
     await boss.work<{ id: string }>("pindai-dokumen", { pollingIntervalSeconds: 1 }, async (jobs) => { for (const j of jobs) await pindaiSatu(j.data.id); });
     await boss.work("sapu", async () => { await sapu(); });
-    await boss.work("sapu-pindai", async () => { await sapuPindai(); });
+    await boss.work("sapu-pindai", async () => { await sapuPindai(); await bacaSegera(); });
+    await boss.work("baca-berkas", async () => { await bacaSemua(); });
+    await boss.work("susun-ulang", async () => { await susunUlangSemua(); });
     await boss.work("harian", async () => { await periksaBatas(); await naikkanTiket(); await bersihkan(); await bangunkanAntrean(); });
     await boss.schedule("sapu", "* * * * *", null, { tz: "Asia/Jakarta" });
     await boss.schedule("sapu-pindai", "* * * * *", null, { tz: "Asia/Jakarta" });

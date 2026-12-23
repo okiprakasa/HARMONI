@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { berkasId, daftar, db, idBaru, kirim, masuk, surat, suratLama } from "./bantu";
+import { ALAMAT } from "./lingkungan.mjs";
 
 test("masuk dengan OTP, dan email tak terdaftar mendapat jawaban yang sama", async ({ page, request }) => {
   const lama = await suratLama("direktur@contoh.go.id");
@@ -219,7 +220,7 @@ test("keluar dari semua perangkat mengakhiri sesi di perangkat lain", async ({ p
   const akun = `keluar${idBaru()}`;
   await db.pengguna.create({ data: { nama: "Pegawai Uji Contoh", email: `${akun}@contoh.go.id`, peran: "kasubdit" } });
   const p = await masuk(context, akun);
-  const lain = await browser.newContext({ baseURL: "http://localhost:3100" });
+  const lain = await browser.newContext({ baseURL: ALAMAT });
   await masuk(lain, akun);
   await db.langganan_push.create({ data: { pengguna_id: p.id, endpoint: `https://fcm.googleapis.com/uji-${idBaru()}`, p256dh: "x", auth: "x" } });
   expect((await lain.request.get("/akun", { maxRedirects: 0 })).status()).toBe(200);

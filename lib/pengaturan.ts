@@ -22,6 +22,7 @@ export type Pengaturan = {
   lacak: { jendela_menit: number; per_ip: number; per_id: number };
   berkas: { maks_mb: number; maks_importir_mb?: number };
   tiket: { target_jawab_hari: number };
+  pustaka: { masa_berlaku_tahun: number; ocr_halaman: number; ai_lokal: boolean; ai_model: string };
   notifikasi: { push: boolean; email: boolean; telegram?: boolean; tunda_detik: number };
 };
 export type KunciPengaturan = keyof Pengaturan;

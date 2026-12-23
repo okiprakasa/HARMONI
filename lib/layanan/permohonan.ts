@@ -8,6 +8,7 @@ import { ambilLibur, barisBerlaku } from "@/lib/pengaturan";
 import { kembali, milikTu, namaLangkah, perluIsian, STATUS, statusLanjutan, sudahSelesai, type Status } from "@/lib/status";
 import { hariIni, isi, isiAtauNull, keDate, tglPanjang } from "@/lib/waktu";
 import type { PenggunaSesi } from "@/lib/sesi";
+import { segarkanKajian } from "./ciri";
 import { kabariSemua, kasiUntuk } from "./penerima";
 import { perusahaanDari } from "./perusahaan";
 import { posTarif, type IsianPermohonan, type IsianStatus } from "./skema";
@@ -116,6 +117,7 @@ export async function perbaiki(k: Koneksi, id: string, d: IsianPermohonan, pelak
   const ringkas = (x: typeof pokok) => ({
     id_nadine: x.id_nadine, nama_barang: x.nama_barang, tanggal_diterima: isi(x.tanggal_diterima), tanggal_lengkap: isi(x.tanggal_lengkap), seksi: x.seksi,
   });
+  await segarkanKajian(k, id);
   await catatAudit(k, pelaku, "Memperbaiki data permohonan", "permohonan", id, ringkas(b), ringkas(pokok));
   if (kode && d.email) await kirimKodeVerifikasi(k, { id, id_nadine: d.id_nadine }, d.email, kode);
   return { id, kode, terkirim: Boolean(kode && d.email) };
@@ -211,6 +213,7 @@ export async function pindahStatus(k: Koneksi, id: string, d: IsianStatus, pelak
   }
   await k.permohonan.update({ where: { id }, data: ubah });
   if (d.ke === "terbit") await k.permohonan.updateMany({ where: { nomor_pksi_asal: d.nomor!, asal_id: null, dibatalkan_pada: null, NOT: { id } }, data: { asal_id: id } });
+  if (["hasil_lab", "terbit"].includes(d.ke)) await segarkanKajian(k, id);
   await catatAudit(k, pelaku, "Mengubah status", "permohonan", id, { status: b.status }, { status: d.ke, tanggal: d.tanggal });
 
   if (opsi.kabari) {
@@ -252,6 +255,7 @@ export async function urungkan(k: Koneksi, id: string, dari: Status, p: Pengguna
       ...(akhir.status === "ditolak" ? { nomor_tolak: null, tanggal_tolak: null, alasan_tolak: null } : {}),
     },
   });
+  await segarkanKajian(k, id);
   await catatAudit(k, p, "Mengurungkan status", "permohonan", id, { status: akhir.status, tanggal: isi(akhir.tanggal_kejadian) }, { status: sebelum.status });
   return { status: sebelum.status, nama: STATUS[sebelum.status].nama };
 }
@@ -291,6 +295,7 @@ export async function perbaikiNomor(k: Koneksi, id: string, riwayat_id: string, 
     lama = b.nomor_tolak;
     await k.permohonan.update({ where: { id }, data: { nomor_tolak: nomor } });
   } else throw new Galat("Status ini tidak memiliki nomor surat.", 409);
+  await segarkanKajian(k, id);
   await catatAudit(k, p, "Memperbaiki nomor surat", "permohonan", id, { status: r.status, nomor: lama }, { nomor });
 }
 

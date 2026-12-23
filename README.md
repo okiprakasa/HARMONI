@@ -32,7 +32,10 @@ npm run dev
 |---|---|
 | `npm run uji` | Uji hitungan hari kerja, termasuk angka wajib |
 | `npm run build` lalu `npm run uji:e2e` | Uji alur di ukuran komputer, Android, dan iPhone. Setiap putaran membuat basis data `harmoni_uji_*` baru |
+| `npm run build` lalu `npm run uji:alur` | Uji yang sama, dibagi tiga bagian yang berjalan bersamaan sehingga lebih cepat |
 | `npm run tipe` | Pemeriksaan tipe |
+
+Pembacaan arsip butuh `pdftotext`, `pdftoppm`, dan Tesseract (di Mac: `brew install poppler tesseract tesseract-lang`). Paket Docker sudah memuatnya.
 
 ## Pemeriksaan otomatis
 

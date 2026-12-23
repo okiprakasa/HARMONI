@@ -2,8 +2,9 @@ import { expect, test, type APIRequestContext, type BrowserContext } from "@play
 import { dekripsi } from "@/lib/kripto";
 import { isi, keDate } from "@/lib/waktu";
 import { berkasId, daftar, db, idBaru, kirim, masuk, surat, suratLama } from "./bantu";
+import { ALAMAT } from "./lingkungan.mjs";
 
-const ASAL = { origin: "http://localhost:3100" };
+const ASAL = { origin: ALAMAT };
 const pdf = (nama: string) => ({ name: nama, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n${nama} ${idBaru()}\n%%EOF`) });
 const hariIni = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
 async function dipegang(ctx: BrowserContext, r: APIRequestContext, lain: Record<string, unknown> = {}) {
@@ -68,7 +69,7 @@ test("kode masuk hanya berlaku di peramban yang memintanya, dan tidak bisa dihab
   const lama = await suratLama(email);
   await kirim(request, "/api/masuk/mulai", { email });
   const kode = /Kode masuk Anda: (\d{6})/.exec(await surat(email, /Kode masuk Anda/, lama))![1]!;
-  const lain = await playwright.request.newContext({ baseURL: "http://localhost:3100" });
+  const lain = await playwright.request.newContext({ baseURL: ALAMAT });
   for (let i = 0; i < 7; i++) expect((await kirim(lain, "/api/masuk/selesai", { email, kode })).status()).toBe(401);
   expect((await kirim(request, "/api/masuk/selesai", { email, kode })).status()).toBe(200);
   await lain.dispose();
