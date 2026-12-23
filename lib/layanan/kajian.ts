@@ -171,7 +171,7 @@ export async function serupa(asal: { ciri: Ciri; nama: string }, kecuali: string
     SELECT id, ciri, similarity(nama_barang, ${asal.nama})::float8 AS mirip, true AS cocok FROM kajian
     WHERE dibatalkan_pada IS NULL AND id IS DISTINCT FROM ${kecuali}::uuid
       AND ((${pos4} <> '' AND left(ciri->>'pos', 4) = ${pos4}) OR nama_barang % ${asal.nama} OR (${kueri} <> '' AND teks_vektor @@ to_tsquery('indonesian', ${kueri || "x"})))
-    ORDER BY (left(ciri->>'pos', 4) = ${pos4}) DESC, mirip DESC, dibuat_pada DESC LIMIT 500`;
+    ORDER BY COALESCE(left(ciri->>'pos', 4) = ${pos4}, false) DESC, mirip DESC, dibuat_pada DESC LIMIT 500`;
   const nilai = calon.map((c) => ({ c, h: nilaiCalon(asal.ciri, c) })).filter(({ h }) => h.nilai >= AMBANG && h.alasan.length).sort((a, b) => b.h.nilai - a.h.nilai).slice(0, maks);
   return muat(nilai.map(({ c, h }) => [c.id, h.alasan]));
 }
@@ -204,9 +204,10 @@ export async function cariPustaka(q: string, maks = 30): Promise<HasilPustaka> {
   // 19.01 dan 1901.90 dicari sebagai angka utuh.
   const rapi = q.replace(/(?<![\w./-])\d{2}\.\d{2}(?![\w./-])|(?<![\w./-])\d{4}\.\d{2}(?:\.\d{2})?(?![\w./-])/g, digitPos);
   const kata = kataKueri(rapi), semua = kata.map((x) => `${x}:*`).join(" & ") || "x", salahSatu = kata.join(" | ") || "x", pola = lolosPola(q);
+  // Nomor yang kosong menghasilkan NULL, dan NULL terurut paling atas. COALESCE menjaga yang benar-benar cocok tetap lebih dulu.
   const calon = await db.$queryRaw<Calon[]>`
     SELECT k.id, k.ciri, word_similarity(${q}, k.nama_barang)::float8 AS mirip,
-      (k.teks_vektor @@ to_tsquery('indonesian', ${semua}) OR k.nama_barang ILIKE ${pola} OR k.nomor_pksi ILIKE ${pola} OR k.nomor_shpib ILIKE ${pola} OR b.nomor_pksi ILIKE ${pola} OR b.id_nadine ILIKE ${pola}) AS cocok
+      COALESCE(k.teks_vektor @@ to_tsquery('indonesian', ${semua}) OR k.nama_barang ILIKE ${pola} OR k.nomor_pksi ILIKE ${pola} OR k.nomor_shpib ILIKE ${pola} OR b.nomor_pksi ILIKE ${pola} OR b.id_nadine ILIKE ${pola}, false) AS cocok
     FROM kajian k LEFT JOIN permohonan b ON b.id = k.permohonan_id AND b.dibatalkan_pada IS NULL
     WHERE k.dibatalkan_pada IS NULL AND (k.teks_vektor @@ to_tsquery('indonesian', ${semua}) OR k.teks_vektor @@ to_tsquery('indonesian', ${salahSatu})
       OR k.nama_barang ILIKE ${pola} OR k.nomor_pksi ILIKE ${pola} OR k.nomor_shpib ILIKE ${pola} OR b.nomor_pksi ILIKE ${pola} OR b.id_nadine ILIKE ${pola} OR ${q} <% k.nama_barang)

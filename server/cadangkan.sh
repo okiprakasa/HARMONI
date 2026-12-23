@@ -11,7 +11,7 @@ cadangkan() {
   (cd /berkas && find . -type f) | while IFS= read -r f; do
     [ -e "/cadangan/berkas/$f" ] && continue
     mkdir -p "/cadangan/berkas/$(dirname "$f")"
-    cp "/berkas/$f" "/cadangan/berkas/$f.sedang" && mv "/cadangan/berkas/$f.sedang" "/cadangan/berkas/$f"
+    cp "/berkas/$f" "/cadangan/berkas/$f.sedang" && mv "/cadangan/berkas/$f.sedang" "/cadangan/berkas/$f" || exit 1
   done
   (cd /cadangan/db && mv ".sedang-$cap" "harmoni-$cap.dump" && sha256sum "harmoni-$cap.dump" > "harmoni-$cap.dump.sha256")
   echo "harmoni-$cap.dump" > /cadangan/terakhir && chmod 644 /cadangan/terakhir

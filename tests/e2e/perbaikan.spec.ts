@@ -143,3 +143,16 @@ test("isian yang belum disimpan tidak hilang tanpa ditanya", async ({ page, cont
   await expect(page).toHaveURL(/\/berkas$/);
   expect(tanya).toBe(2);
 });
+
+test("yang cocok semua katanya tetap ditemukan di antara ratusan yang hanya cocok sebagian", async ({ page, context }) => {
+  const p = await masuk(context, "pelaksana1"), u = idBaru(), umum = `umum${u}`, khas = `khas${u}`;
+  const lembar = (nama_barang: string, teks_cari: string, hari: number) => ({ nama_barang, teks_cari, dibuat_oleh: p.id, dibuat_pada: new Date(Date.UTC(2020, 0, hari)) });
+  await db.kajian.createMany({ data: [lembar(`Dicari ${u}`, `${umum} ${khas}`, 1), ...Array.from({ length: 320 }, (_, i) => lembar(`Lain ${u} ${i}`, umum, 2))] });
+  try {
+    const j = await (await kirim(page.request, "/api/pustaka/cari", { q: `${umum} ${khas}` })).json();
+    expect(j.kajian.map((x: { nama: string }) => x.nama)).toEqual([`Dicari ${u}`]);
+  } finally {
+    // Ditandai batal supaya tidak memenuhi daftar pada uji lain.
+    await db.kajian.updateMany({ where: { nama_barang: { contains: u } }, data: { dibatalkan_pada: new Date() } });
+  }
+});

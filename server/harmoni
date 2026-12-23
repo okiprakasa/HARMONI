@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 ENV=.env.server
 dc() { docker compose -f compose.server.yaml --env-file "$ENV" "$@"; }
 alat() { dc run --rm -T "${@:1}"; }
-nilai() { grep -E "^$1=" "$ENV" | tail -1 | cut -d= -f2-; }
+# Tanda kutip pembungkus dilepas, sama seperti cara Docker membacanya.
+nilai() { grep -E "^$1=" "$ENV" | tail -1 | cut -d= -f2- | sed -E "s/^'(.*)'\$/\1/; s/^\"(.*)\"\$/\1/"; }
 ganti() { local t; t=$(mktemp ./.env.server.XXXXXX); chmod 600 "$t"; awk -v k="$1" -v v="$2" 'index($0, k "=")==1 { print k "=" v; next } { print }' "$ENV" > "$t"; mv "$t" "$ENV"; }
 # Berhenti menunggu begitu aplikasinya berulang kali gagal mulai.
 sehat() {
@@ -24,6 +25,8 @@ periksa_isian() {
   local kurang=""
   for n in APP_URL SMTP_HOST EMAIL_PENGIRIM VAPID_KONTAK FOLDER_CADANGAN; do [ -n "$(nilai "$n")" ] || kurang="$kurang $n"; done
   [ -z "$kurang" ] || { echo "Isi dulu di $ENV:$kurang"; exit 1; }
+  local dolar; dolar=$(grep -E "^[A-Z_]+=[^'].*\\$" "$ENV" | cut -d= -f1 || true)
+  [ -z "$dolar" ] || { echo "Isian ini memuat tanda dolar dan harus diapit tanda kutip tunggal, misalnya SMTP_PASS='rahasia': "$dolar; exit 1; }
 }
 # Folder yang tidak benar-benar tersambung ke server ini membuat cadangan hilang tanpa disadari.
 cadangkan() {
@@ -32,8 +35,8 @@ cadangkan() {
 }
 gagal_mulai() { echo "Aplikasi tidak bisa mulai. Catatan terakhirnya:"; dc logs --no-log-prefix --tail 15 app; exit 1; }
 migrasi() {
-  alat alat npx prisma migrate deploy
-  alat alat npx tsx scripts/peran-db.ts
+  # Disambung dengan && karena di dalam "if" sebuah kegagalan tidak otomatis menghentikan langkah berikutnya.
+  alat alat npx prisma migrate deploy && alat alat npx tsx scripts/peran-db.ts
 }
 naik() { dc up -d db clamav cadangan app; }
 case "${1:-}" in
@@ -76,6 +79,7 @@ ISI
   perbarui)
     baru=${2:?Tulis versi yang dituju}; lama=$(nilai HARMONI_VERSI); gambar=$(nilai HARMONI_GAMBAR)
     for t in "$baru" "alat-$baru"; do docker pull -q "$gambar:$t" >/dev/null 2>&1 || docker image inspect "$gambar:$t" >/dev/null; done
+    dc pull -q db clamav || echo "PostgreSQL dan ClamAV belum bisa diperbarui, versi yang ada tetap dipakai."
     cadangkan
     ganti HARMONI_VERSI "$baru"
     if migrasi && naik && sehat; then echo "Sekarang memakai versi $baru. Versi sebelumnya $lama."
@@ -88,8 +92,34 @@ ISI
     alat -e DATABASE_URL="postgresql://harmoni:$(nilai SANDI_DB_PEMILIK)@db:5432/$uji" alat npx tsx scripts/periksa-pulih.ts || kode=$?
     dc exec -T db dropdb -U harmoni "$uji"
     exit "$kode" ;;
-  status) dc ps; echo; echo "Cadangan terakhir: $(cat "$(nilai FOLDER_CADANGAN)/terakhir" 2>/dev/null || echo belum ada)" ;;
+  pulihkan)
+    periksa_isian
+    berkas=${2:-$(cat "$(nilai FOLDER_CADANGAN)/terakhir")}; cap=$(date +%s); baru="harmoni_baru_$cap"; lama="harmoni_lama_$cap"
+    [ -e "$(nilai FOLDER_CADANGAN)/db/$berkas" ] || { echo "Cadangan $berkas tidak ada di $(nilai FOLDER_CADANGAN)/db."; exit 1; }
+    echo "Isi HARMONI akan kembali ke cadangan $berkas. Data sesudahnya tidak terlihat lagi di aplikasi, tetapi tetap disimpan di basis data $lama."
+    if [ "${3:-}" != --ya ]; then read -r -p "Ketik PULIHKAN untuk melanjutkan: " jawab; [ "$jawab" = PULIHKAN ] || { echo "Dibatalkan. Tidak ada yang berubah."; exit 1; }; fi
+    dc up -d db cadangan
+    # Aplikasi tetap berjalan sampai basis data barunya siap.
+    dc exec -T cadangan sh /skrip/pulihkan.sh "$berkas" "$baru"
+    dc run --rm -T pulih
+    dc stop app cadangan
+    tukar=0
+    dc exec -T db psql -U harmoni -d postgres -v ON_ERROR_STOP=1 -1 -qc "ALTER DATABASE harmoni RENAME TO $lama" -c "ALTER DATABASE $baru RENAME TO harmoni" || tukar=$?
+    if [ "$tukar" != 0 ]; then naik; echo "Basis data belum bisa ditukar. Isi yang lama tetap dipakai. Hasil pulih ada di $baru."; exit 1; fi
+    migrasi; naik; sehat || gagal_mulai
+    echo "HARMONI memakai isi cadangan $berkas. Isi sebelumnya disimpan di basis data $lama." ;;
+  status)
+    dc ps; echo; echo "Cadangan terakhir: $(cat "$(nilai FOLDER_CADANGAN)/terakhir" 2>/dev/null || echo belum ada)"
+    # Kode keluarnya bukan nol bila ada masalah, supaya bisa dipakai pemantau server.
+    masalah=0
+    [ -n "$(find "$(nilai FOLDER_CADANGAN)/terakhir" -mmin -1560 2>/dev/null)" ] || { echo "MASALAH: tidak ada cadangan baru dalam 26 jam."; masalah=1; }
+    isi=$(dc exec -T app node -e "fetch('http://127.0.0.1:3000/api/sehat').then(r=>r.text()).then(console.log)" 2>/dev/null) || isi=""
+    case "$isi" in *'"sehat":true'*) ;; *) echo "MASALAH: aplikasi atau basis data tidak menjawab."; masalah=1 ;; esac
+    case "$isi" in *'"antrean":false'*) echo "MASALAH: antrean pekerjaan berhenti. Notifikasi dan pemindaian berkas tertunda."; masalah=1 ;; esac
+    case "$isi" in *'"email":false'*) echo "MASALAH: email terakhir gagal dikirim. Periksa SMTP."; masalah=1 ;; esac
+    [ "$masalah" = 0 ] && echo "Semua berjalan baik."
+    exit "$masalah" ;;
   log) dc logs --tail "${2:-100}" app ;;
   henti) dc stop ;;
-  *) echo "Pilihan: siapkan, pasang, admin, perbarui, cadangkan, uji-pulih, status, log, henti"; exit 1 ;;
+  *) echo "Pilihan: siapkan, pasang, admin, perbarui, cadangkan, uji-pulih, pulihkan, status, log, henti"; exit 1 ;;
 esac

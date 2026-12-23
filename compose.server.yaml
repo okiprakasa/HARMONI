@@ -31,6 +31,13 @@ services:
     volumes: ["${FOLDER_CADANGAN:?}:/cadangan:ro"]
     networks: [dalam]
     depends_on: { db: { condition: service_healthy } }
+  # Mengembalikan berkas dari cadangan. Hanya berjalan lewat ./server/harmoni pulihkan.
+  pulih:
+    profiles: [alat]
+    image: postgres:18-alpine
+    entrypoint: ["sh", "/skrip/pulihkan-berkas.sh"]
+    volumes: ["berkas:/berkas", "${FOLDER_CADANGAN:?}:/cadangan:ro", "./server:/skrip:ro"]
+    network_mode: none
   app:
     <<: *aman
     image: "${HARMONI_GAMBAR:?}:${HARMONI_VERSI:?}"

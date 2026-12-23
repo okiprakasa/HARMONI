@@ -6,7 +6,7 @@ Ini prototipe. Semua data di repositori ini fiktif. Jangan memasukkan data atau 
 
 ## Menjalankan di komputer sendiri
 
-Butuh Docker (di Mac: `brew install colima docker docker-compose docker-buildx`, lalu `colima start --memory 6`) dan Node.js 24.
+Butuh Docker (di Mac: `brew install colima docker docker-compose docker-buildx`, lalu `colima start --memory 6`) dan Node.js 24 atau yang lebih baru.
 
 ```bash
 npm ci
@@ -41,7 +41,6 @@ Pembacaan arsip butuh `pdftotext`, `pdftoppm`, dan Tesseract (di Mac: `brew inst
 
 Setiap perubahan di GitHub menjalankan uji unit, uji alur, `npm audit`, CodeQL, pemindaian rahasia, dan Trivy. Cabang `main` yang lulus menghasilkan paket di GitHub Container Registry.
 
-## Sebelum dipasang di server
+## Memasang di server
 
-- Isi `.env` dengan kunci baru, sandi basis data, dan SMTP resmi. `KUNCI_RAHASIA` yang hilang membuat NPWP tersimpan tidak bisa dibaca.
-- Pasang di belakang satu proksi HTTPS yang menulis `X-Forwarded-For`, karena batas percobaan memakai alamat terakhir di sana.
+Prototipe dan server resmi memakai susunan yang berbeda. Langkah lengkapnya, termasuk proksi HTTPS, cadangan, uji pulih, dan pembaruan, ada di [server/PANDUAN.md](server/PANDUAN.md).
