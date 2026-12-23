@@ -1,7 +1,7 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { alamatLokal } from "@/lib/pustaka/ai-lokal";
-import { berlakuSampai, ciriDari, keadaanKajian, kemiripan, kenaliTag, rapiPos, tebakJenis, tebakNama, type Padanan } from "@/lib/pustaka/aturan";
+import { bacaTanggal, berlakuSampai, ciriDari, keadaanKajian, kemiripan, kenaliTag, rapiPos, tebakJenis, tebakNama, type Padanan } from "@/lib/pustaka/aturan";
 import { lepasXml } from "@/lib/pustaka/baca-berkas";
 import { bukaZip, ukuranBukaZip } from "@/lib/zip";
 
@@ -34,6 +34,41 @@ describe("tag dari aturan", () => {
     expect(nilai("A liquid beverage base made from SMP.", "fungsi")).toEqual(["bahan minuman"]);
     expect(nilai("simpan compost di gudang", "komposisi")).toEqual([]);
   });
+  it("membaca kadar yang ditulis sebelum bahannya, rentang, dan batas", () => {
+    const k = (t: string) => nilai(t, "komposisi").sort();
+    expect(k("Komposisi: 60% susu skim dan 40% lemak nabati")).toEqual(["lemak nabati 40%", "susu skim 60%"]);
+    expect(k("Barang mengandung 60% susu skim, 25% lemak nabati, dan 15% gula.")).toEqual(["gula 15%", "lemak nabati 25%", "susu skim 60%"]);
+    expect(k("Komposisi terdiri dari 82% rumput laut, 9,5% gula")).toEqual(["gula 9,5%", "rumput laut 82%"]);
+    expect(k("Komposisi: Susu skim 30-35%, lemak nabati 20 - 25%")).toEqual(["lemak nabati 20-25%", "susu skim 30-35%"]);
+    expect(k("Komposisi: susu skim min. 34%, lemak nabati maksimal 28%, gula ± 12%, garam < 5%")).toEqual(["garam < 5%", "gula ± 12%", "lemak nabati maks 28%", "susu skim min 34%"]);
+    expect(k("Susu skim 35 persen dan lemak nabati 20 persen")).toEqual(["lemak nabati 20%", "susu skim 35%"]);
+    expect(k("Bahan : Gula (45%), Lemak nabati (33%)")).toContain("lemak nabati 33%");
+    expect(k("Komposisi: susu skim 30%. Tarif bea masuk 5%, PPN 11%")).toEqual(["susu skim 30%"]);
+  });
+  it("mengenali cara penulisan nomor dan pos yang beragam", () => {
+    const n = (t: string) => nilai(t, "nomor_pksi");
+    expect(n("NOMOR KEP-77/BC/2026\nTENTANG\nPENETAPAN KLASIFIKASI SEBELUM IMPOR")).toEqual(["KEP-77/BC/2026"]);
+    expect(n("NOMOR : KEP - 77/BC.2/2026 TENTANG PENETAPAN KLASIFIKASI SEBELUM IMPOR")).toEqual(["KEP-77/BC.2/2026"]);
+    expect(n("PKSI Nomor KEP-123/BC.2/2026 tanggal 3 Maret 2026")).toEqual(["KEP-123/BC.2/2026"]);
+    expect(nilai("PKSI Nomor KEP-123/BC.2/2026 tanggal 3 Maret 2026", "tanggal_pksi")).toEqual(["3 Maret 2026"]);
+    expect(n("Penetapan Klasifikasi Sebelum Impor berdasarkan permohonan PT Contoh Nomor S-12/CTH/2026")).toEqual([]);
+    expect(n("Permohonan Penetapan Klasifikasi Sebelum Impor Nomor: S-12/CTH/2026")).toEqual([]);
+    const s = (t: string) => nilai(t, "shpib");
+    expect(s("Surat Hasil Pengujian dan Identifikasi Barang (SHPIB) Nomor: 45/BLBC.2/2026 tanggal 3 Maret 2026")).toEqual(["45/BLBC.2/2026"]);
+    expect(s("SHPIB tanggal 3 Maret 2026 nomor S-45/BLBC.2/2026")).toEqual(["S-45/BLBC.2/2026"]);
+    const k = (t: string) => nilai(t, "kumhs").sort();
+    expect(k("Ketentuan Umum untuk Menginterpretasi Harmonized System (KUMHS) 1 dan 6")).toEqual(["KUMHS 1", "KUMHS 6"]);
+    expect(k("KUM-HS 1 dan 6")).toEqual(["KUMHS 1", "KUMHS 6"]);
+    expect(k("KUMHS angka 3 huruf b")).toEqual(["KUMHS 3(b)"]);
+    expect(k("KUMHS butir 1, butir 3 huruf b, dan butir 6")).toEqual(["KUMHS 1", "KUMHS 3(b)", "KUMHS 6"]);
+    const h = (t: string) => nilai(t, "pos_hs").sort();
+    expect(h("pos tarif 1901 90 91")).toEqual(["1901.90.91"]);
+    expect(h("Pos tarif 3926.90.99/3923.90.90")).toEqual(["3923.90.90", "3926.90.99"]);
+    expect(h("pos 1901.90.91.00 pada BTKI lama")).toEqual(["1901.90.91"]);
+    expect(h("pos 1901 dan 2106, bukan pos 2026")).toEqual(["19.01", "21.06"]);
+    expect(h("Tanggal 12/08/2026 dan 2026.08.12, pos tidak disebut")).toEqual([]);
+    expect([bacaTanggal("tanggal 18 Mei 2022"), bacaTanggal("18-05-2022"), bacaTanggal("31/02/2022"), bacaTanggal("tanpa")]).toEqual(["2022-05-18", "2022-05-18", null, null]);
+  });
   it("tetap cepat pada naskah panjang", () => {
     const awal = performance.now();
     kenaliTag(`${"a ".repeat(60_000)}${"-".repeat(60_000)}${"1.".repeat(60_000)}${"AB-".repeat(40_000)}`, padanan);
@@ -42,6 +77,9 @@ describe("tag dari aturan", () => {
   it("menebak jenis dan nama berkas", () => {
     expect(tebakJenis("KEMENTERIAN CONTOH\nNOTA PENGANTAR KAJIAN\n")).toBe("nota_pengantar");
     expect(tebakJenis("Surat Hasil Pengujian dan Identifikasi Barang")).toBe("shpib");
+    expect(tebakJenis("PENETAPAN KLASIFIKASI SEBELUM IMPOR\nNomor KEP-1/BC/2026\nMenimbang surat hasil pengujian dan identifikasi barang")).toBe("pksi");
+    expect(tebakJenis("NOTA DINAS\nHal: Nota Pengantar Kajian PKSI\nberdasarkan Surat Hasil Pengujian")).toBe("nota_pengantar");
+    expect(tebakJenis("Permohonan Penetapan Klasifikasi Sebelum Impor PT Contoh")).toBe("arsip");
     expect(tebakNama("Nama barang : Krimer Contoh\nMerek X", "a.pdf")).toBe("Krimer Contoh");
     expect(tebakNama("tanpa label", "kajian_krimer.docx")).toBe("kajian krimer");
   });
@@ -71,6 +109,7 @@ describe("keadaan kajian", () => {
     expect(keadaanKajian({ ...dasar, tinjau: true }, 3, "2030-01-01")).toBe("tinjau");
     expect(keadaanKajian({ ...dasar, tinjau: true, diganti: true }, 3, "2027-01-01")).toBe("diganti");
     expect(keadaanKajian({ ...dasar, tanggal: null }, 3, "2027-01-01")).toBe("belum");
+    expect(keadaanKajian({ ...dasar, tanggal: null, nomor: "KEP-1" }, 3, "2027-01-01")).toBe("tanpa_tanggal");
     expect(berlakuSampai("2024-02-29", 3)).toBe("2027-02-28");
   });
 });

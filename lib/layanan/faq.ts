@@ -53,7 +53,7 @@ export async function putuskanFaq(k: Koneksi, id: string, d: z.output<typeof ske
   });
   await catatAudit(k, p, d.setuju ? "Menyetujui FAQ" : "Mengembalikan FAQ", "faq", id, null, d.setuju ? { pertanyaan: isi.pertanyaan } : { alasan: d.alasan });
   if (f.diusulkan_oleh && f.diusulkan_oleh !== p.id)
-    await kabariPegawai(k, f.diusulkan_oleh, { judul: "Usulan FAQ", isi: d.setuju ? "Usulan FAQ Anda sudah tayang. Buka HARMONI untuk melihatnya." : "Usulan FAQ Anda dikembalikan dengan alasan. Buka HARMONI untuk membacanya.", tautan: "/faq/kelola" });
+    await kabariPegawai(k, f.diusulkan_oleh, { judul: "Usulan FAQ", isi: d.setuju ? "Usulan FAQ Anda sudah tampil. Buka HARMONI untuk melihatnya." : "Usulan FAQ Anda dikembalikan dengan alasan. Buka HARMONI untuk membacanya.", tautan: "/faq/kelola" });
 }
 
 export const topikFaq = async () => (await db.faq.findMany({ where: { diarsipkan: null }, distinct: ["topik"], select: { topik: true }, orderBy: { topik: "asc" } })).map((x) => x.topik);

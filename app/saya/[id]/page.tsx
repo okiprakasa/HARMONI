@@ -11,6 +11,7 @@ import { permintaanAktif, satuPermohonanSaya } from "@/lib/layanan/importir";
 import { saringLuar } from "@/lib/layanan/tampil";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
+import { KEPUTUSAN } from "@/lib/status";
 import { hariIni, isi, tglPanjang } from "@/lib/waktu";
 export const metadata: Metadata = { title: "Permohonan" };
 export default async function SatuPermohonan({ params }: { params: Promise<{ id: string }> }) {
@@ -20,8 +21,8 @@ export default async function SatuPermohonan({ params }: { params: Promise<{ id:
   const [kolom, libur, { maks_mb }, saring] = await Promise.all([ambilPengaturan("kolom_tampil"), ambilLibur(), ambilPengaturan("berkas"), dokumenTerlihat(p)]);
   const luar = saringLuar(b, kolom.importir, libur);
   const minta = permintaanAktif(b);
-  const dokumen = await db.dokumen.findMany({ where: { permohonan_id: b.id, ...saring }, orderBy: { diunggah_pada: "asc" } });
-  const keputusan = dokumen.filter((d) => d.jenis === "pksi"), unggahan = dokumen.filter((d) => d.jenis !== "pksi");
+  const dokumen = await db.dokumen.findMany({ where: { permohonan_id: b.id, ...saring }, orderBy: { diunggah_pada: "asc" }, omit: { teks: true } });
+  const keputusan = dokumen.filter((d) => KEPUTUSAN[d.jenis]), unggahan = dokumen.filter((d) => !KEPUTUSAN[d.jenis]);
   const lewat = minta && isi(minta.batas) < hariIni();
   return (
     <div className="tumpuk sempit">
@@ -34,7 +35,7 @@ export default async function SatuPermohonan({ params }: { params: Promise<{ id:
           <p className="redup kecil">Data dinyatakan lengkap setelah diperiksa analis, bukan saat diunggah.</p>
         </section>
       )}
-      {!keputusan.length && kolom.importir.dokumen && b.status === "terbit" && <section className="lembar rapat"><h2>Keputusan</h2><p>PKSI sudah terbit, tetapi berkasnya belum tersedia di sini. Tanyakan kepada petugas PTSP bila Anda membutuhkannya sekarang.</p></section>}
+      {!keputusan.length && kolom.importir.dokumen && ["terbit", "ditolak"].includes(b.status) && <section className="lembar rapat"><h2>Keputusan</h2><p>{b.status === "terbit" ? "PKSI sudah terbit" : "Permohonan sudah diputus"}, tetapi berkasnya belum tersedia di sini. Tanyakan kepada petugas PTSP bila Anda membutuhkannya sekarang.</p></section>}
       {keputusan.length > 0 && <section className="lembar"><h2>Keputusan</h2><DaftarDokumen dokumen={keputusan} id={p.id} bisaTarik={() => false} /></section>}
       <section className="lembar"><h2>Garis jejak</h2><GarisJejak titik={luar.jejak} /><RincianLuar d={luar} /></section>
       {unggahan.length > 0 && <section className="lembar"><h2>Unggahan Anda</h2><DaftarDokumen dokumen={unggahan} id={p.id} bisaTarik={(d) => Boolean(minta) && !d.dicatat_di_nadine} /></section>}

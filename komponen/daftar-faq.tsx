@@ -21,7 +21,7 @@ export function DaftarFaq({ butir }: { butir: ButirFaq[] }) {
           ))}
         </section>
       ))}
-      {!cocok.length && <p className="lembar">{q ? "Tidak ada pertanyaan yang cocok. Coba kata lain." : "Belum ada FAQ yang tayang."}</p>}
+      {!cocok.length && <p className="lembar">{q ? "Tidak ada pertanyaan yang cocok. Coba kata lain." : "Belum ada FAQ yang disetujui."}</p>}
     </div>
   );
 }

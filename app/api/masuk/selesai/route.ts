@@ -5,7 +5,7 @@ import { catatAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { Galat } from "@/lib/galat";
 import { bacaJson } from "@/lib/isi-permintaan";
-import { aman, buatSesi, masukOtp, peminta } from "@/lib/masuk";
+import { aman, buatSesi, ingatPeramban, masukOtp, peminta } from "@/lib/masuk";
 import { jawabGalat, periksaAsal } from "@/lib/rute";
 import { BERANDA, NAMA_COOKIE } from "@/lib/sesi";
 
@@ -19,6 +19,7 @@ export async function POST(req: Request) {
     (await cookies()).set(NAMA_COOKIE, s.token, {
       httpOnly: true, sameSite: "lax", path: "/", expires: s.kedaluwarsa, secure: aman(),
     });
+    await ingatPeramban(p.email);
     await catatAudit(db, p, "Masuk", "pengguna", p.id);
     return Response.json({ ke: BERANDA[p.peran] });
   } catch (e) {

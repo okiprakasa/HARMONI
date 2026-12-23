@@ -22,7 +22,7 @@ export function BuatKode({ id }: { id: string }) {
           <Galat galat={galat} />
           <div className="baris">
             <button type="button" className="tombol utama" disabled={sibuk} onClick={async () => { const h = await jalankan<KodeBaru>(`/api/permohonan/${id}/kode`, {}); if (h) { setBuka(false); setKode(h); } }}>Buat kode baru</button>
-            <button type="button" className="tombol" onClick={() => setBuka(false)}>Tutup</button>
+            <button type="button" className="tombol" onClick={() => setBuka(false)}>Tidak jadi</button>
           </div>
         </div>
       </Dialog>
@@ -42,6 +42,21 @@ export function Bagikan({ id, pelaksana, kini, untuk }: { id: string; untuk?: st
             {pelaksana.map((p) => <option key={p.id} value={p.id}>{p.nama} ({p.aktif})</option>)}
           </select>
         </Bungkus>
+      )}
+    />
+  );
+}
+
+export function PindahSeksi({ id, seksi }: { id: string; seksi: string[] }) {
+  return (
+    <FormDialog
+      alamat={`/api/permohonan/${id}/seksi`} tombol="Pindahkan ke seksi lain" judul="Pindahkan ke seksi lain" simpan="Pindahkan berkas" berhasil="Berkas dipindahkan ke seksi lain." gaya="tombol polos" lanjut="/berkas"
+      anak={(g) => (
+        <>
+          <p>Kasi seksi tujuan menerima berkas ini dan membagikannya sendiri. Setelah dipindahkan, berkas tidak ada lagi di daftar seksi Anda.</p>
+          <Bungkus nama="seksi" label="Seksi tujuan" galat={g}><select {...sifat("seksi", g)} defaultValue=""><option value="">Pilih seksi</option>{seksi.map((x) => <option key={x}>{x}</option>)}</select></Bungkus>
+          <Bungkus nama="alasan" label="Alasan" galat={g}><textarea {...sifat("alasan", g)} rows={3} /></Bungkus>
+        </>
       )}
     />
   );
@@ -91,11 +106,17 @@ export function UnggahDokumen({ id, jenis, maks, utama, nama = "Unggah dokumen",
   );
 }
 
-export function PerbaikiNomor({ id, riwayat_id, nomor }: { id: string; riwayat_id: string; nomor: string }) {
+export function PerbaikiNomor({ id, riwayat_id, nomor, pksi }: { id: string; riwayat_id: string; nomor: string; pksi?: { tanggal: string; pos: string; hariIni: string } }) {
+  const nama = pksi ? "Perbaiki data PKSI" : "Perbaiki nomor";
   return (
     <FormDialog
-      alamat={`/api/permohonan/${id}/nomor`} cara="PUT" tetap={{ riwayat_id }} tombol="Perbaiki nomor" untuk={nomor} judul="Perbaiki nomor" simpan="Simpan nomor" berhasil="Nomor diperbaiki." gaya="tombol polos"
-      anak={(g) => <Isian nama="nomor" label="Nomor yang benar" defaultValue={nomor} autoComplete="off" galat={g} bantu="Nomor lama tetap tercatat di log audit. Pemohon tidak dikabari." />}
+      alamat={`/api/permohonan/${id}/nomor`} cara="PUT" tetap={{ riwayat_id }} tombol={nama} untuk={nomor} judul={nama} simpan={pksi ? "Simpan data PKSI" : "Simpan nomor"} berhasil={pksi ? "Data PKSI diperbaiki." : "Nomor diperbaiki."} gaya="tombol polos"
+      anak={(g) => (
+        <>
+          <Isian nama="nomor" label={pksi ? "Nomor PKSI" : "Nomor yang benar"} defaultValue={nomor} autoComplete="off" galat={g} bantu="Isi lama tetap tercatat di log audit. Pemohon tidak dikabari." />
+          {pksi && <><Isian nama="tanggal" type="date" max={pksi.hariIni} label="Tanggal PKSI" defaultValue={pksi.tanggal} galat={g} /><Isian nama="pos_tetap" label="Pos tarif penetapan" inputMode="numeric" defaultValue={pksi.pos} autoComplete="off" galat={g} /></>}
+        </>
+      )}
     />
   );
 }

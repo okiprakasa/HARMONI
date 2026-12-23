@@ -14,7 +14,7 @@ export function PutusanRingkasan({ id, r, penyetuju }: { id: string; r: R; penye
       <h3>{u.jenis_barang}</h3><p>Pos {rapiPos(u.pos)}</p><p style={{ whiteSpace: "pre-line" }}>{u.alasan}</p>
       {Boolean(r.usulan) && <details className="tanya"><summary>Isi yang sedang tampil</summary><div className="jawab"><p>{r.jenis_barang}, pos {rapiPos(r.pos)}</p><p>{r.alasan}</p></div></details>}
       {penyetuju && menunggu && <div className="baris"><TombolKirim gaya="tombol" alamat={`/api/pustaka/${id}/putuskan-ringkasan`} isi={{ setuju: true, sidik: sidikRingkasan(u) }} nama="Setujui untuk PTSP" untuk={u.jenis_barang} berhasil="Ringkasan sudah tampil untuk PTSP." /><KembalikanRingkasan id={id} untuk={u.jenis_barang} /></div>}
-      {penyetuju && !menunggu && r.status === "tayang" && <CabutRingkasan id={id} />}
+      {penyetuju && !menunggu && r.status === "tayang" && <div><CabutRingkasan id={id} /></div>}
     </div>
   );
 }

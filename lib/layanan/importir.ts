@@ -22,7 +22,7 @@ export const skemaDaftar = z.object({
 export type IsianDaftar = z.output<typeof skemaDaftar>;
 
 export async function mulaiDaftar(d: IsianDaftar, dari: Peminta) {
-  await batasiKode(d.email, dari.ip);
+  await batasiKode(d.email, dari);
   if (await domainPegawai(d.email)) throw new Galat("Email dinas tidak dipakai untuk akun importir. Pegawai masuk dari halaman Masuk.", 422, "email");
   await kirimKode("daftar", d.email, dari);
 }

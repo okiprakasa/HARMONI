@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export type GalatKirim = { galat: string; kolom?: string };
+/** masuk: sesinya habis, jadi isian disimpan ulang setelah masuk lagi. */
+export type GalatKirim = { galat: string; kolom?: string; masuk?: boolean };
 export type Jawaban<T> = { ok: true; data: T } | ({ ok: false } & GalatKirim);
 
 export async function kirim<T = unknown>(alamat: string, isi: unknown, cara = "POST"): Promise<Jawaban<T>> {
@@ -10,7 +11,7 @@ export async function kirim<T = unknown>(alamat: string, isi: unknown, cara = "P
     const r = await fetch(alamat, { method: cara, headers: berkas ? undefined : { "Content-Type": "application/json" }, body: berkas ? isi : JSON.stringify(isi) });
     const data = await r.json().catch(() => ({}));
     if (r.ok) return { ok: true, data: data as T };
-    return { ok: false, galat: data.galat ?? "Server belum bisa menjawab. Coba lagi sebentar lagi.", kolom: data.kolom };
+    return { ok: false, galat: data.galat ?? "Server belum bisa menjawab. Coba lagi sebentar lagi.", kolom: data.kolom, masuk: r.status === 401 };
   } catch {
     return { ok: false, galat: "Tidak ada sambungan ke server. Periksa jaringan, lalu coba lagi." };
   }

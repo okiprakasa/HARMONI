@@ -13,7 +13,7 @@ import { wajibPeran } from "@/lib/sesi";
 import { isi, waktuLokal } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Tiket" };
-const KEADAAN_FAQ = { tayang: "Sudah tayang di FAQ.", menunggu: "Diajukan menjadi FAQ, menunggu persetujuan Kasi.", draf: "Usulan FAQ dikembalikan Kasi." };
+const KEADAAN_FAQ = { tayang: "Sudah tampil di FAQ.", menunggu: "Diajukan menjadi FAQ, menunggu persetujuan Kasi.", draf: "Usulan FAQ dikembalikan Kasi." };
 
 export default async function Tiket({ params }: { params: Promise<{ id: string }> }) {
   const p = await wajibPeran(...PERAN_TIKET);

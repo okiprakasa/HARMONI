@@ -1,0 +1,91 @@
+# Susunan untuk server resmi. Jangan dipakai untuk prototipe. Dijalankan lewat ./server/harmoni, lihat server/PANDUAN.md.
+name: harmoni-server
+x-aman: &aman
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+services:
+  db:
+    <<: *aman
+    image: postgres:18-alpine
+    environment: { POSTGRES_USER: harmoni, POSTGRES_PASSWORD: "${SANDI_DB_PEMILIK:?Jalankan ./server/harmoni siapkan}", POSTGRES_DB: harmoni }
+    volumes: ["db:/var/lib/postgresql"]
+    networks: [dalam]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U harmoni"], interval: 5s, retries: 20 }
+    mem_limit: 2g
+  clamav:
+    <<: *aman
+    image: clamav/clamav-debian:stable
+    volumes: ["clamav:/var/lib/clamav"]
+    networks: [dalam, luar]
+    mem_limit: 4g
+  # Migrasi, peran basis data, dan admin pertama. Hanya berjalan saat dipanggil.
+  alat:
+    profiles: [alat]
+    image: "${HARMONI_GAMBAR:?}:alat-${HARMONI_VERSI:?}"
+    environment:
+      DATABASE_URL: "postgresql://harmoni:${SANDI_DB_PEMILIK:?}@db:5432/harmoni"
+      SANDI_DB_APLIKASI: "${SANDI_DB_APLIKASI:?}"
+      KUNCI_RAHASIA: "${KUNCI_RAHASIA:?}"
+      FOLDER_CADANGAN: /cadangan
+    volumes: ["${FOLDER_CADANGAN:?}:/cadangan:ro"]
+    networks: [dalam]
+    depends_on: { db: { condition: service_healthy } }
+  # Mengembalikan berkas dari cadangan. Hanya berjalan lewat ./server/harmoni pulihkan.
+  pulih:
+    profiles: [alat]
+    image: postgres:18-alpine
+    entrypoint: ["sh", "/skrip/pulihkan-berkas.sh"]
+    volumes: ["berkas:/berkas", "${FOLDER_CADANGAN:?}:/cadangan:ro", "./server:/skrip:ro"]
+    network_mode: none
+  app:
+    <<: *aman
+    image: "${HARMONI_GAMBAR:?}:${HARMONI_VERSI:?}"
+    environment:
+      # Peran ini tidak memiliki tabel, sehingga tidak bisa mengubah susunannya atau menghapus log audit.
+      DATABASE_URL: "postgresql://harmoni_app:${SANDI_DB_APLIKASI:?}@db:5432/harmoni"
+      APP_URL: "${APP_URL:?Isi alamat https resmi}"
+      KUNCI_RAHASIA: "${KUNCI_RAHASIA:?}"
+      SMTP_HOST: "${SMTP_HOST:?Isi server email resmi}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      EMAIL_PENGIRIM: "${EMAIL_PENGIRIM:?Isi alamat pengirim resmi}"
+      VAPID_PUBLIC_KEY: "${VAPID_PUBLIC_KEY:?}"
+      VAPID_PRIVATE_KEY: "${VAPID_PRIVATE_KEY:?}"
+      VAPID_KONTAK: "${VAPID_KONTAK:?}"
+      CLAMAV_HOST: clamav
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_BOT_NAMA: "${TELEGRAM_BOT_NAMA:-}"
+      OLLAMA_URL: "${OLLAMA_URL:-}"
+    # Hanya untuk komputer ini. Proksi HTTPS di depannya yang menerima pengunjung.
+    ports: ["${HARMONI_BIND:-127.0.0.1}:${HARMONI_PORT:-3000}:3000"]
+    volumes: ["berkas:/data/berkas"]
+    networks: [dalam, luar]
+    depends_on: { db: { condition: service_healthy } }
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp:size=1g,mode=1777", "/app/.next/cache:size=64m,uid=1000,gid=1000"]
+    mem_limit: 2g
+    stop_grace_period: 30s
+  cadangan:
+    <<: *aman
+    image: postgres:18-alpine
+    entrypoint: ["sh", "/skrip/cadangkan.sh", "harian"]
+    environment:
+      PGHOST: db
+      PGUSER: harmoni
+      PGPASSWORD: "${SANDI_DB_PEMILIK:?}"
+      TZ: Asia/Jakarta
+      JAM_CADANGAN: "${JAM_CADANGAN:-01}"
+      SIMPAN_HARI: "${SIMPAN_HARI:-30}"
+    volumes: ["berkas:/berkas:ro", "${FOLDER_CADANGAN:?Isi folder cadangan di diska lain}:/cadangan", "./server:/skrip:ro"]
+    networks: [dalam]
+    depends_on: { db: { condition: service_healthy } }
+    # Tidak sehat bila cadangan terakhir lebih tua dari 26 jam.
+    healthcheck: { test: ["CMD-SHELL", "test -n \"$$(find /cadangan/terakhir -mmin -1560 2>/dev/null)\""], interval: 10m, start_period: 26h }
+    mem_limit: 512m
+networks:
+  dalam: { internal: true }
+  luar: {}
+volumes: { db: {}, clamav: {}, berkas: {} }

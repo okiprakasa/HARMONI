@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { berkasId, daftar, db, idBaru, kirim, masuk, surat, suratLama } from "./bantu";
+import { ASAL, berkasId, daftar, db, idBaru, kirim, masuk, surat, suratLama } from "./bantu";
 import { ALAMAT } from "./lingkungan.mjs";
 
 test("masuk dengan OTP, dan email tak terdaftar mendapat jawaban yang sama", async ({ page, request }) => {
@@ -64,11 +64,13 @@ test("TU mendaftarkan, kode sampai di email, publik melacak tanpa data rahasia",
   await luar.close();
 });
 
-test("batas percobaan lacak per ID berlaku walau alamat IP berganti", async ({ request }) => {
+test("batas percobaan lacak per ID berlaku untuk tiap alamat, tanpa mengunci orang lain", async ({ request }) => {
   const id_nadine = idBaru();
   const kode = [];
-  for (let i = 0; i < 11; i++) kode.push((await kirim(request, "/api/lacak", { id_nadine, kode: "AAAAAA" })).status());
+  const lacak = (ip: string) => request.post("/api/lacak", { data: { id_nadine, kode: "AAAAAA" }, headers: { origin: ASAL, "x-forwarded-for": ip } });
+  for (let i = 0; i < 11; i++) kode.push((await lacak(`2001:db8:${id_nadine.slice(-4)}:1::${i + 1}`)).status());
   expect(kode).toEqual([...Array(10).fill(404), 429]);
+  expect((await lacak(`2001:db8:${id_nadine.slice(-4)}:2::1`)).status(), "alamat lain tidak ikut terkunci").toBe(404);
 });
 
 test("pelaksana memindahkan status sampai terbit, lewat permintaan data dan uji lab", async ({ page, context }) => {
@@ -102,7 +104,7 @@ test("pelaksana memindahkan status sampai terbit, lewat permintaan data dan uji 
   await page.getByRole("button", { name: "Catat permintaan data" }).click();
   await page.getByRole("button", { name: "Simpan status" }).click();
   await expect(page.getByText("Nomor surat permintaan data belum diisi.")).toBeVisible();
-  await page.getByRole("button", { name: "Tutup tanpa menyimpan" }).click();
+  await page.getByRole("button", { name: "Tidak jadi" }).click();
 
   await isi("Catat permintaan data", "2026-08-12", { nomor: "S-UJI-1/2026" });
   await expect(page.getByText("batas pemohon 3 September 2026", { exact: false }).first()).toBeVisible();

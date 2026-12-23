@@ -18,13 +18,18 @@ function daftarIsi(b: Buffer): Isi[] {
 /** Ukuran seluruh isi setelah dibuka, untuk menolak berkas yang mengembang di luar wajar. */
 export const ukuranBukaZip = (b: Buffer) => daftarIsi(b).reduce((n, x) => n + x.ukuran, 0);
 
-/** Membuka satu isi. Batasnya berlaku pada hasil sebenarnya, bukan pada ukuran yang tertulis. */
+/** Membuka satu isi atau beberapa. Batasnya untuk semua hasil sekaligus dan berlaku pada hasil sebenarnya, bukan pada ukuran yang tertulis. */
 export function bukaZip(b: Buffer, nama: string | RegExp, maks = 50 * 1_048_576): Buffer[] {
-  return daftarIsi(b).filter((x) => (typeof nama === "string" ? x.nama === nama : nama.test(x.nama))).map((x) => {
+  const cocok = daftarIsi(b).filter((x) => (typeof nama === "string" ? x.nama === nama : nama.test(x.nama)));
+  if (cocok.length > 200) throw new Error("Isi ZIP terlalu banyak.");
+  let sisa = maks;
+  return cocok.map((x) => {
     if (x.letak + 30 > b.length || b.readUInt32LE(x.letak) !== 0x04034b50) throw new Error("ZIP rusak.");
     const awal = x.letak + 30 + b.readUInt16LE(x.letak + 26) + b.readUInt16LE(x.letak + 28), isi = b.subarray(awal, awal + x.mampat);
-    if (x.cara === 0) return isi;
+    if (x.cara === 0 && (sisa -= isi.length) >= 0) return isi;
     if (x.cara !== 8) throw new Error("Cara pemampatan ZIP tidak dikenal.");
-    return inflateRawSync(isi, { maxOutputLength: maks });
+    const hasil = inflateRawSync(isi, { maxOutputLength: Math.max(1, sisa) });
+    sisa -= hasil.length;
+    return hasil;
   });
 }

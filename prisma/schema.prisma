@@ -230,10 +230,12 @@ model permohonan {
   barang_contoh   barang_contoh?
   dokumen         dokumen[]
   kajian          kajian?
+  mengganti       kajian[]            @relation("pengganti")
   rujukan         rujukan_nadine[]
   notifikasi      notifikasi[]
   tiket           tiket[]
 
+  @@index([nomor_pksi_asal])
   @@index([id_nadine])
   @@index([status])
   @@index([pelaksana_id])
@@ -329,6 +331,9 @@ model dokumen {
   dibatalkan_pada   DateTime?    @db.Timestamptz
   status_baca       StatusBaca   @default(tidak_perlu)
   lewat_ocr         Boolean      @default(false)
+  percobaan_baca    Int          @default(0)
+  percobaan_pindai  Int          @default(0)
+  dibuka_pada       DateTime?    @db.Timestamptz // PKSI atau surat penolakan yang dinyatakan resmi, sehingga terlihat pihak luar
   teks              String? // hasil baca, hanya untuk pencarian di server sendiri
   permohonan        permohonan?  @relation(fields: [permohonan_id], references: [id])
   kajian            kajian?      @relation(fields: [kajian_id], references: [id])
@@ -504,9 +509,12 @@ model kajian {
   mudah_keliru    String?
   diganti_pada    DateTime?             @db.Date
   diganti_alasan  String?
+  pengganti_id    String?               @db.Uuid // peninjauan terbit atas nomor PKSI ini, diisi sendiri untuk lembar arsip
   tinjau_pada     DateTime?             @db.Date
   tinjau_alasan   String?
   teks_cari       String                @default("")
+  // Disusun PostgreSQL sendiri dari teks_cari, supaya pencarian tidak menyusunnya ulang untuk setiap lembar.
+  teks_vektor     Unsupported("tsvector")? @default(dbgenerated("to_tsvector('indonesian'::regconfig, teks_cari)"))
   ciri            Json                  @default("{}")
   diperiksa_pada  DateTime?             @db.Timestamptz
   diperiksa_oleh  String?               @db.Uuid
@@ -515,6 +523,7 @@ model kajian {
   diubah_pada     DateTime              @updatedAt @db.Timestamptz
   dibatalkan_pada DateTime?             @db.Timestamptz
   permohonan      permohonan?           @relation(fields: [permohonan_id], references: [id])
+  pengganti       permohonan?           @relation("pengganti", fields: [pengganti_id], references: [id])
   pos             pos_dipertimbangkan[]
   dokumen         dokumen[]
   tag             tag[]
@@ -524,6 +533,7 @@ model kajian {
 
   @@index([pos_tarif])
   @@index([nomor_pksi])
+  @@index([pengganti_id])
   @@index([dibuat_pada])
 }
 

@@ -17,7 +17,7 @@ export default async function Perbaiki({ params }: { params: Promise<{ id: strin
     <div className="tumpuk" style={{ maxWidth: 800 }}>
       <div className="rapat"><h1>Perbaiki data permohonan</h1><p className="redup">Perubahan tercatat di log audit. Bila ID Nadine atau email pemohon berubah, kode verifikasi baru dibuat dan kode lama tidak berlaku.</p></div>
       <FormPermohonan
-        id={id} hariIni={hariIni()} seksi={await daftarSeksi()} adaNpwp={Boolean(i.npwp)}
+        id={id} hariIni={hariIni()} seksi={await daftarSeksi()} adaNpwp={Boolean(i.npwp)} seksiTerkunci={b.pelaksana_id ? b.seksi : null}
         awal={{
           id_nadine: b.id_nadine, jenis: b.jenis, nomor_pksi_asal: b.asal?.nomor_pksi ?? b.nomor_pksi_asal, nomor_surat: b.nomor_surat, tanggal_surat: isiAtauNull(b.tanggal_surat), tanggal_diterima: isi(b.tanggal_diterima),
           tanggal_lengkap: isi(b.tanggal_lengkap), seksi: b.seksi, perusahaan: i.nama, alamat: i.alamat, telepon: i.telepon, email: i.email, nomor_identitas: i.nomor_identitas, nama_barang: b.nama_barang,

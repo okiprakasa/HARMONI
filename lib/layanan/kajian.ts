@@ -9,7 +9,7 @@ import type { Peran } from "@/lib/generated/prisma/enums";
 import { digitPos, KLASBAR } from "@/lib/status";
 import { hariIni, isiAtauNull, keDate } from "@/lib/waktu";
 import { ambilPadanan, dokumenKajian, hitungUlang, JENIS_DIBACA } from "./ciri";
-import { opsional, tanggalOpsional, wajib } from "./skema";
+import { nomorPksiOpsional, opsional, tanggalOpsional, wajib } from "./skema";
 
 /** Semua pegawai Klasbar membaca pustaka. Yang menulis hanya analis dan Kasi. */
 export const PEMBACA = KLASBAR;
@@ -21,7 +21,7 @@ const posBebas = (nama: string) => z.string({ error: `${nama} belum diisi.` }).t
 const posOpsional = z.string().nullish().transform((s) => digitPos(s ?? "") || null);
 export const skemaKajian = z.object({
   nama_barang: wajib("Nama barang", 500), bentuk: opsional(500), komposisi: opsional(5000), fungsi: opsional(2000), proses: opsional(5000), kemasan: opsional(500),
-  nomor_pksi: opsional(100), tanggal_pksi: tanggalOpsional("Tanggal PKSI"), pos_tarif: posOpsional.refine((s) => !s || s.length === 8, "Pos tarif harus 8 digit."),
+  nomor_pksi: nomorPksiOpsional, tanggal_pksi: tanggalOpsional("Tanggal PKSI"), pos_tarif: posOpsional.refine((s) => !s || s.length === 8, "Pos tarif harus 8 digit."),
   kumhs: opsional(500), catatan_pos: opsional(5000), nomor_shpib: opsional(200), data_teknis: opsional(10_000), titik_kritis: opsional(5000), mudah_keliru: opsional(5000),
   pos: z.array(z.object({ pos: posBebas("Pos yang dipertimbangkan"), uraian: opsional(1000), dipilih: z.boolean(), alasan: wajib("Alasan", 5000) })).max(20, "Paling banyak 20 pos.").default([]),
   diperiksa: z.boolean().default(false), versi: z.string().max(40).nullish(),
@@ -35,29 +35,31 @@ export type IsianKajian = z.output<typeof skemaKajian>;
 export const SERTA_KAJIAN = {
   permohonan: {
     select: {
-      id: true, id_nadine: true, nomor_pksi: true, tanggal_pksi: true, pos_tetap: true, status: true, merek: true, importir: { select: { nama: true } },
+      id: true, id_nadine: true, nomor_pksi: true, tanggal_pksi: true, pos_tetap: true, status: true, merek: true, seksi: true, dibatalkan_pada: true, importir: { select: { nama: true } },
       uji_lab: { where: { dibatalkan_pada: null }, select: { nomor_shpib: true } },
       peninjauan: { where: { dibatalkan_pada: null, status: "terbit" }, select: { id: true, id_nadine: true, nomor_pksi: true } },
     },
   },
+  pengganti: { select: { id: true, id_nadine: true, nomor_pksi: true } },
 } satisfies Prisma.kajianInclude;
-export type KajianSerta = Prisma.kajianGetPayload<{ include: typeof SERTA_KAJIAN }>;
+export type KajianSerta = Prisma.kajianGetPayload<{ include: typeof SERTA_KAJIAN; omit: { teks_cari: true } }>;
 
 /** Nomor, tanggal, pos, dan keadaan. Bila tertaut, permohonannya yang menentukan. */
 export function pokokKajian(d: KajianSerta, tahun: number, kini = hariIni()) {
-  const b = d.permohonan, tanggal = isiAtauNull(b?.tanggal_pksi ?? d.tanggal_pksi), ganti = b?.peninjauan[0] ?? null;
+  // Permohonan yang dibatalkan tidak lagi menentukan apa pun.
+  const b = d.permohonan?.dibatalkan_pada ? null : d.permohonan, tanggal = isiAtauNull(b?.tanggal_pksi ?? d.tanggal_pksi), ganti = b?.peninjauan[0] ?? d.pengganti;
   const shpib = [...new Set([...(b?.uji_lab.map((x) => x.nomor_shpib) ?? []), d.nomor_shpib].filter((x): x is string => Boolean(x)))];
-  const pos = b?.pos_tetap ?? d.pos_tarif;
+  const pos = b?.pos_tetap ?? d.pos_tarif, nomor = b?.nomor_pksi ?? d.nomor_pksi;
   return {
-    nomor: b?.nomor_pksi ?? d.nomor_pksi, tanggal, pos: pos && rapiPos(pos), shpib, sampai: tanggal && berlakuSampai(tanggal, tahun), ganti,
-    keadaan: keadaanKajian({ tanggal, diganti: Boolean(d.diganti_pada || ganti), tinjau: Boolean(d.tinjau_pada) }, tahun, kini),
+    nomor, tanggal, pos: pos && rapiPos(pos), shpib, sampai: tanggal && berlakuSampai(tanggal, tahun), ganti,
+    keadaan: keadaanKajian({ nomor, tanggal, diganti: Boolean(d.diganti_pada || ganti), tinjau: Boolean(d.tinjau_pada) }, tahun, kini),
   };
 }
 export const masaBerlaku = async (k: Koneksi = db) => (await ambilPengaturan("pustaka", k)).masa_berlaku_tahun;
 
 export async function kunciKajian(k: Koneksi, id: string) {
   if (uuidSah(id)) await k.$queryRaw`SELECT id FROM kajian WHERE id = ${id}::uuid FOR UPDATE`;
-  const d = uuidSah(id) ? await k.kajian.findFirst({ where: { id, dibatalkan_pada: null }, include: SERTA_KAJIAN }) : null;
+  const d = uuidSah(id) ? await k.kajian.findFirst({ where: { id, dibatalkan_pada: null }, omit: { teks_cari: true }, include: SERTA_KAJIAN }) : null;
   if (!d) throw new Galat("Lembar kajian tidak ditemukan atau sudah ditarik.", 404);
   return d;
 }
@@ -129,18 +131,23 @@ export const skemaTinjau = z.object({
 });
 /** Menandai banyak kajian sekaligus, misalnya saat BTKI diperbarui. Daftarnya ditampilkan dulu sebelum diterapkan. */
 export async function tandaiTinjau(k: Koneksi, d: z.output<typeof skemaTinjau>, p: PenggunaSesi) {
-  const semua = await k.kajian.findMany({ where: { dibatalkan_pada: null, tinjau_pada: null }, include: { ...SERTA_KAJIAN, pos: { where: { dipilih: true }, select: { pos: true } } }, orderBy: { nama_barang: "asc" } });
+  const semua = await k.kajian.findMany({ where: { dibatalkan_pada: null, tinjau_pada: null }, omit: { teks_cari: true }, include: { ...SERTA_KAJIAN, pos: { where: { dipilih: true }, select: { pos: true } } }, orderBy: { nama_barang: "asc" } });
   const tahun = await masaBerlaku(k);
-  const kena = semua.map((x) => ({ x, i: pokokKajian(x, tahun) })).filter(({ x, i }) => {
-    const pos = digitPos(i.pos ?? x.pos[0]?.pos ?? "");
-    return i.keadaan !== "diganti" && pos && d.pos.some((a) => pos.startsWith(a));
+  let tanpaPos = 0;
+  // Pos kajian yang hanya tercatat 4 digit bisa saja termasuk pos 8 digit yang berubah, jadi ikut ditampilkan dengan tanda.
+  const kena = semua.flatMap((x) => {
+    const i = pokokKajian(x, tahun), pos = digitPos(i.pos ?? x.pos[0]?.pos ?? (x.ciri as Partial<Ciri>).pos ?? "");
+    if (i.keadaan === "diganti") return [];
+    if (!pos) return tanpaPos++, [];
+    const pasti = d.pos.some((a) => pos.startsWith(a));
+    return pasti || d.pos.some((a) => a.startsWith(pos)) ? [{ x, i, pos, pasti }] : [];
   });
   if (d.terapkan) {
     if (kena.length !== d.sidik) throw new Galat("Daftarnya baru saja berubah. Lihat lagi daftarnya sebelum menandai.", 409);
     await k.kajian.updateMany({ where: { id: { in: kena.map(({ x }) => x.id) } }, data: { tinjau_pada: keDate(hariIni()), tinjau_alasan: d.alasan } });
     await catatAudit(k, p, "Menandai kajian perlu ditinjau", "kajian", null, null, { pos: d.pos, alasan: d.alasan, jumlah: kena.length, kajian: kena.map(({ x }) => x.id) });
   }
-  return { diterapkan: d.terapkan, kajian: kena.map(({ x, i }) => ({ id: x.id, nama: x.nama_barang, pos: i.pos, nomor: i.nomor })) };
+  return { diterapkan: d.terapkan, tanpaPos, kajian: kena.map(({ x, i, pos, pasti }) => ({ id: x.id, nama: x.nama_barang, pos: rapiPos(pos), nomor: i.nomor, pasti })) };
 }
 
 // ---------- Pencarian dan kemiripan ----------
@@ -148,7 +155,7 @@ export async function tandaiTinjau(k: Koneksi, d: z.output<typeof skemaTinjau>, 
 export type HasilKajian = { id: string; nama: string; nomor: string | null; pos: string | null; tanggal: string | null; keadaan: Keadaan; alasan: string[]; perusahaan: string | null; diperiksa: boolean };
 const keHasil = (d: KajianSerta, tahun: number, alasan: string[] = []): HasilKajian => {
   const i = pokokKajian(d, tahun);
-  return { id: d.id, nama: d.nama_barang, nomor: i.nomor, pos: i.pos, tanggal: i.tanggal, keadaan: i.keadaan, alasan, perusahaan: d.permohonan?.importir.nama ?? null, diperiksa: Boolean(d.diperiksa_pada || d.permohonan) };
+  return { id: d.id, nama: d.nama_barang, nomor: i.nomor, pos: i.pos, tanggal: i.tanggal, keadaan: i.keadaan, alasan, perusahaan: d.permohonan?.importir.nama ?? null, diperiksa: Boolean(d.diperiksa_pada || (d.permohonan && !d.permohonan.dibatalkan_pada)) };
 };
 
 type Calon = { id: string; ciri: Ciri; mirip: number; cocok: boolean };
@@ -163,8 +170,8 @@ export async function serupa(asal: { ciri: Ciri; nama: string }, kecuali: string
   const calon = await db.$queryRaw<Calon[]>`
     SELECT id, ciri, similarity(nama_barang, ${asal.nama})::float8 AS mirip, true AS cocok FROM kajian
     WHERE dibatalkan_pada IS NULL AND id IS DISTINCT FROM ${kecuali}::uuid
-      AND ((${pos4} <> '' AND left(ciri->>'pos', 4) = ${pos4}) OR nama_barang % ${asal.nama} OR (${kueri} <> '' AND to_tsvector('indonesian', teks_cari) @@ to_tsquery('indonesian', ${kueri || "x"})))
-    ORDER BY (left(ciri->>'pos', 4) = ${pos4}) DESC, mirip DESC, dibuat_pada DESC LIMIT 500`;
+      AND ((${pos4} <> '' AND left(ciri->>'pos', 4) = ${pos4}) OR nama_barang % ${asal.nama} OR (${kueri} <> '' AND teks_vektor @@ to_tsquery('indonesian', ${kueri || "x"})))
+    ORDER BY COALESCE(left(ciri->>'pos', 4) = ${pos4}, false) DESC, mirip DESC, dibuat_pada DESC LIMIT 500`;
   const nilai = calon.map((c) => ({ c, h: nilaiCalon(asal.ciri, c) })).filter(({ h }) => h.nilai >= AMBANG && h.alasan.length).sort((a, b) => b.h.nilai - a.h.nilai).slice(0, maks);
   return muat(nilai.map(({ c, h }) => [c.id, h.alasan]));
 }
@@ -174,7 +181,7 @@ function nilaiCalon(asal: Ciri, c: Calon) {
 }
 const KOSONG: Ciri = { pos: "", komposisi: [], fungsi: [], bentuk: [], kata: [] };
 async function muat(daftar: [string, string[]][]): Promise<HasilKajian[]> {
-  const [isi, tahun] = await Promise.all([db.kajian.findMany({ where: { id: { in: daftar.map(([id]) => id) } }, include: SERTA_KAJIAN }), masaBerlaku()]);
+  const [isi, tahun] = await Promise.all([db.kajian.findMany({ where: { id: { in: daftar.map(([id]) => id) } }, omit: { teks_cari: true }, include: SERTA_KAJIAN }), masaBerlaku()]);
   const peta = new Map(isi.map((x) => [x.id, x]));
   return daftar.flatMap(([id, alasan]) => (peta.has(id) ? [keHasil(peta.get(id)!, tahun, alasan)] : []));
 }
@@ -197,11 +204,12 @@ export async function cariPustaka(q: string, maks = 30): Promise<HasilPustaka> {
   // 19.01 dan 1901.90 dicari sebagai angka utuh.
   const rapi = q.replace(/(?<![\w./-])\d{2}\.\d{2}(?![\w./-])|(?<![\w./-])\d{4}\.\d{2}(?:\.\d{2})?(?![\w./-])/g, digitPos);
   const kata = kataKueri(rapi), semua = kata.map((x) => `${x}:*`).join(" & ") || "x", salahSatu = kata.join(" | ") || "x", pola = lolosPola(q);
+  // Nomor yang kosong menghasilkan NULL, dan NULL terurut paling atas. COALESCE menjaga yang benar-benar cocok tetap lebih dulu.
   const calon = await db.$queryRaw<Calon[]>`
     SELECT k.id, k.ciri, word_similarity(${q}, k.nama_barang)::float8 AS mirip,
-      (to_tsvector('indonesian', k.teks_cari) @@ to_tsquery('indonesian', ${semua}) OR k.nama_barang ILIKE ${pola} OR k.nomor_pksi ILIKE ${pola} OR k.nomor_shpib ILIKE ${pola} OR b.nomor_pksi ILIKE ${pola} OR b.id_nadine ILIKE ${pola}) AS cocok
-    FROM kajian k LEFT JOIN permohonan b ON b.id = k.permohonan_id
-    WHERE k.dibatalkan_pada IS NULL AND (to_tsvector('indonesian', k.teks_cari) @@ to_tsquery('indonesian', ${semua}) OR to_tsvector('indonesian', k.teks_cari) @@ to_tsquery('indonesian', ${salahSatu})
+      COALESCE(k.teks_vektor @@ to_tsquery('indonesian', ${semua}) OR k.nama_barang ILIKE ${pola} OR k.nomor_pksi ILIKE ${pola} OR k.nomor_shpib ILIKE ${pola} OR b.nomor_pksi ILIKE ${pola} OR b.id_nadine ILIKE ${pola}, false) AS cocok
+    FROM kajian k LEFT JOIN permohonan b ON b.id = k.permohonan_id AND b.dibatalkan_pada IS NULL
+    WHERE k.dibatalkan_pada IS NULL AND (k.teks_vektor @@ to_tsquery('indonesian', ${semua}) OR k.teks_vektor @@ to_tsquery('indonesian', ${salahSatu})
       OR k.nama_barang ILIKE ${pola} OR k.nomor_pksi ILIKE ${pola} OR k.nomor_shpib ILIKE ${pola} OR b.nomor_pksi ILIKE ${pola} OR b.id_nadine ILIKE ${pola} OR ${q} <% k.nama_barang)
     ORDER BY cocok DESC, mirip DESC, k.dibuat_pada DESC LIMIT 300`;
   const pos = kata.find((x) => /^\d{4,8}$/.test(x)) ?? null;

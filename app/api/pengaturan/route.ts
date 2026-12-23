@@ -42,7 +42,7 @@ const skema = z.discriminatedUnion("kunci", [
   z.object({ ...umum, kunci: z.literal("tiket"), nilai: z.object({ target_jawab_hari: bulat("Target jawaban", 1, 30) }) }),
   z.object({
     ...umum, kunci: z.literal("pustaka"),
-    nilai: z.object({ masa_berlaku_tahun: bulat("Masa berlaku PKSI", 1, 20), ocr_halaman: bulat("Halaman hasil pindai", 1, 500), ai_lokal: z.boolean().default(false), ai_model: z.string().trim().max(100).regex(/^[\w.:/-]*$/, "Nama model tidak dikenali.").default("") })
+    nilai: z.object({ masa_berlaku_tahun: bulat("Masa berlaku PKSI", 1, 20), ocr_halaman: bulat("Halaman hasil pindai", 1, 200), ai_lokal: z.boolean().default(false), ai_model: z.string().trim().max(100).regex(/^[\w.:/-]*$/, "Nama model tidak dikenali.").refine((m) => !/cloud/i.test(m), "Model ini berjalan di luar server. Pilih model yang dipasang di server sendiri.").default("") })
       .refine((n) => !n.ai_lokal || (n.ai_model && aiSiap()), "AI lokal belum bisa dinyalakan. Pasang Ollama di server sendiri, isi OLLAMA_URL, lalu tulis nama modelnya."),
   }),
   z.object({ ...umum, kunci: z.literal("notifikasi"), nilai: z.object({ push: z.boolean(), email: z.boolean(), telegram: z.boolean().default(false), tunda_detik: bulat("Jeda kirim", 0, 3600) }) }),

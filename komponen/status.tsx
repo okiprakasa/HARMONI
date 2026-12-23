@@ -83,7 +83,7 @@ export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, unt
           <Galat galat={galat} kolom={kolom} />
           <div className="baris">
             <button className="tombol utama" disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan status"}</button>
-            <button type="button" className="tombol" onClick={() => setTerbuka(null)}>Tutup tanpa menyimpan</button>
+            <button type="button" className="tombol" onClick={() => setTerbuka(null)}>Tidak jadi</button>
           </div>
         </form>
       </Dialog>

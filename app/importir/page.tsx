@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TombolKirim } from "@/komponen/form-dialog";
+import { Surel } from "@/komponen/surel";
 import { db } from "@/lib/db";
 import { wajibPeran } from "@/lib/sesi";
 import { waktuLokal } from "@/lib/waktu";
@@ -8,7 +9,7 @@ export const metadata: Metadata = { title: "Importir" };
 export default async function Importir() {
   await wajibPeran("tu");
   const [dokumen, ajuan, akun] = await Promise.all([
-    db.dokumen.findMany({ where: { dicatat_di_nadine: false, dibatalkan_pada: null, status_pindai: { not: "terinfeksi" }, permohonan: { dibatalkan_pada: null } }, orderBy: { diunggah_pada: "asc" }, include: { permohonan: { select: { id: true, id_nadine: true } } } }),
+    db.dokumen.findMany({ where: { dicatat_di_nadine: false, dibatalkan_pada: null, status_pindai: { not: "terinfeksi" }, permohonan: { dibatalkan_pada: null } }, orderBy: { diunggah_pada: "asc" }, omit: { teks: true }, include: { permohonan: { select: { id: true, id_nadine: true } } } }),
     db.pengajuan_akun.findMany({ where: { status: "menunggu" }, orderBy: { dibuat_pada: "asc" } }),
     db.pengguna.findMany({ where: { peran: "importir" }, orderBy: [{ aktif: "desc" }, { nama: "asc" }], include: { perusahaan: true } }),
   ]);
@@ -35,7 +36,7 @@ export default async function Importir() {
         {akun.length > 0 && (
           <table className="lipat">
             <thead><tr><th>Nama</th><th>Perusahaan</th><th>Email</th><th>Akun</th><th><span className="sr">Tindakan</span></th></tr></thead>
-            <tbody>{akun.map((a) => <tr key={a.id}><td data-nama="Nama">{a.nama}</td><td data-nama="Perusahaan">{a.perusahaan?.nama}</td><td data-nama="Email">{a.email}</td><td data-nama="Akun">{a.aktif ? "Aktif" : "Tidak aktif"}</td><td data-nama="Tindakan"><TombolKirim alamat={`/api/importir/akun/${a.id}`} cara="PUT" isi={{ aktif: !a.aktif }} nama={a.aktif ? "Nonaktifkan" : "Aktifkan"} untuk={a.nama} berhasil={a.aktif ? "Akun dinonaktifkan." : "Akun aktif lagi."} yakin={a.aktif ? "Nonaktifkan akun ini? Orangnya langsung keluar dan tidak bisa masuk lagi." : undefined} /></td></tr>)}</tbody>
+            <tbody>{akun.map((a) => <tr key={a.id}><td data-nama="Nama">{a.nama}</td><td data-nama="Perusahaan">{a.perusahaan?.nama}</td><td data-nama="Email"><span><Surel a={a.email} /></span></td><td data-nama="Akun">{a.aktif ? "Aktif" : "Tidak aktif"}</td><td data-nama="Tindakan"><TombolKirim alamat={`/api/importir/akun/${a.id}`} cara="PUT" isi={{ aktif: !a.aktif }} nama={a.aktif ? "Nonaktifkan" : "Aktifkan"} untuk={a.nama} berhasil={a.aktif ? "Akun dinonaktifkan." : "Akun aktif lagi."} yakin={a.aktif ? "Nonaktifkan akun ini? Orangnya langsung keluar dan tidak bisa masuk lagi." : undefined} /></td></tr>)}</tbody>
           </table>
         )}
       </section>

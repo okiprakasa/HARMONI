@@ -18,7 +18,7 @@ export function Segarkan() {
 
 export function BuatLembar({ permohonan_id, gaya = "tombol" }: { permohonan_id: string; gaya?: string }) {
   const router = useRouter(), { sibuk, galat, jalankan } = useKirim();
-  return <><button type="button" className={gaya} disabled={sibuk} onClick={async () => { const h = await jalankan<{ id: string }>("/api/pustaka", { permohonan_id }); if (h) router.push(`/pustaka/${h.id}`); }}>Buat lembar kajian</button><Galat galat={galat} /></>;
+  return <><button type="button" className={gaya} disabled={sibuk} onClick={async () => { const h = await jalankan<{ id: string }>("/api/pustaka", { permohonan_id }); if (h) router.push(`/pustaka/${h.id}/sunting`); }}>Buat lembar kajian</button><Galat galat={galat} /></>;
 }
 
 type Hasil = { nama: string; pesan: string; baik: boolean };
@@ -126,6 +126,11 @@ export function TulisRingkasan({ id, awal, ada }: { id: string; awal?: { jenis_b
 }
 export const KembalikanRingkasan = ({ id, untuk }: { id: string; untuk: string }) => <FormDialog alamat={`/api/pustaka/${id}/putuskan-ringkasan`} tetap={{ setuju: false }} tombol="Kembalikan ke pengusul" untuk={untuk} judul="Kembalikan ke pengusul" simpan="Kembalikan ke pengusul" berhasil="Ringkasan dikembalikan. Pengusul diberi tahu." gaya="tombol polos" anak={(g) => <Teks nama="alasan" label="Yang perlu diperbaiki" g={g} />} />;
 export const CabutRingkasan = ({ id }: { id: string }) => <FormDialog alamat={`/api/pustaka/${id}/cabut-ringkasan`} tombol="Cabut dari PTSP" judul="Cabut dari PTSP" simpan="Cabut dari PTSP" berhasil="Ringkasan tidak lagi tampil untuk PTSP." gaya="tombol polos" anak={(g) => <Teks nama="alasan" label="Alasan" g={g} />} />;
+export const UbahJenis = ({ id, dokumen_id, kini, untuk }: { id: string; dokumen_id: string; kini: string; untuk: string }) => (
+  <FormDialog alamat={`/api/pustaka/${id}/jenis-berkas`} tetap={{ dokumen_id }} tombol="Ubah jenis" untuk={untuk} judul="Ubah jenis berkas" simpan="Simpan jenis berkas" berhasil="Jenis berkas tersimpan." gaya="tombol polos"
+    anak={(g) => <Bungkus nama="jenis" kunci={`jenis-${dokumen_id}`} label="Jenis berkas" galat={g}><select {...sifat("jenis", g, false, `jenis-${dokumen_id}`)} defaultValue={kini}><option value="nota_pengantar">Nota pengantar kajian</option><option value="shpib">SHPIB</option><option value="pksi">PKSI</option><option value="arsip">Berkas arsip lain</option></select></Bungkus>}
+  />
+);
 export const TarikKajian = ({ id }: { id: string }) => <FormDialog alamat={`/api/pustaka/${id}/tarik`} tombol="Tarik lembar ini" judul="Tarik lembar ini" simpan="Tarik lembar ini" berhasil="Lembar ditarik dari pustaka." gaya="tombol polos" anak={(g) => <><p>Gunakan ini bila lembarnya salah buat. Lembar dan berkasnya tidak tampil lagi, tetapi tetap tersimpan.</p><Teks nama="alasan" label="Alasan" g={g} /></>} />;
 
 type Rujukan = { id: string; jenis: string; judul: string; penulis: string; tahun: number | null; nomor: string | null; tautan: string | null; diakses: string | null; ringkasan: string; pos: string | null };
@@ -161,7 +166,7 @@ export function FormPadanan({ awal }: { awal?: { id: string; jenis: string; isti
   );
 }
 
-type Kena = { diterapkan: boolean; kajian: { id: string; nama: string; pos: string | null; nomor: string | null }[] };
+type Kena = { diterapkan: boolean; tanpaPos: number; kajian: { id: string; nama: string; pos: string | null; nomor: string | null; pasti: boolean }[] };
 /** Daftarnya dilihat dulu, baru ditandai. */
 export function FormTinjau({ bukaLembar }: { bukaLembar: boolean }) {
   const { sibuk, galat, jalankan } = useKirim(), kabar = useKabar(), form = useRef<HTMLFormElement>(null), [hasil, setHasil] = useState<Kena | null>(null);
@@ -180,7 +185,7 @@ export function FormTinjau({ bukaLembar }: { bukaLembar: boolean }) {
         <Galat galat={galat} />
         <div className="baris"><button className={siap ? "tombol" : "tombol utama"} disabled={sibuk}>Lihat kajian yang terkena</button>{siap && <button type="button" className="tombol utama" disabled={sibuk} onClick={() => void jalan(true)}>Tandai {hasil.kajian.length} kajian</button>}</div>
       </form>
-      {hasil && <section className="lembar" aria-live="polite"><h2>{hasil.diterapkan ? `${hasil.kajian.length} kajian sudah ditandai` : hasil.kajian.length ? `${hasil.kajian.length} kajian akan ditandai` : "Tidak ada kajian yang terkena"}</h2><ul className="polosan">{hasil.kajian.map((x) => <li key={x.id}>{bukaLembar ? <Link href={`/pustaka/${x.id}`} prefetch={false}>{x.nama}</Link> : x.nama}<div className="redup kecil">{[x.pos, x.nomor].filter(Boolean).join(", ")}</div></li>)}</ul></section>}
+      {hasil && <section className="lembar" aria-live="polite"><h2>{hasil.diterapkan ? `${hasil.kajian.length} kajian sudah ditandai` : hasil.kajian.length ? `${hasil.kajian.length} kajian akan ditandai` : "Tidak ada kajian yang terkena"}</h2><ul className="polosan">{hasil.kajian.map((x) => <li key={x.id}>{bukaLembar ? <Link href={`/pustaka/${x.id}`} prefetch={false}>{x.nama}</Link> : x.nama}<div className="redup kecil">{[x.pos, x.nomor].filter(Boolean).join(", ")}{!x.pasti && ". Posnya baru tercatat sebagian, jadi ikut ditampilkan"}</div></li>)}</ul>{hasil.tanpaPos > 0 && <p className="redup kecil" style={{ marginTop: 12 }}>{hasil.tanpaPos} lembar lain belum punya pos, jadi tidak bisa ikut diperiksa.</p>}</section>}
     </>
   );
 }

@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { emailGagalPada } from "@/lib/email";
+import { antreanSehat } from "@/lib/pekerjaan";
 import { barisBerlaku, tahunLiburKosong } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
+import { waktuLokal } from "@/lib/waktu";
 export const metadata: Metadata = { title: "Pengaturan" };
 export default async function Pengaturan() {
   await wajibPeran("admin");
@@ -22,6 +25,8 @@ export default async function Pengaturan() {
     <div className="tumpuk sempit">
       <h1>Pengaturan</h1>
       {kosong.length > 0 && <p className="peringatan">Hari libur tahun {kosong.join(" dan ")} belum dinyatakan lengkap. Batas waktu yang melewati tahun itu bisa keliru. Isi sesuai SKB 3 Menteri.</p>}
+      {emailGagalPada() > 0 && <p className="peringatan keras">Email terakhir gagal dikirim pada {waktuLokal(new Date(emailGagalPada()))}. Selama belum pulih, tidak ada yang bisa menerima kode masuk. Periksa server email.</p>}
+      {!antreanSehat() && <p className="peringatan keras">Antrean pekerjaan sedang berhenti, sehingga notifikasi dan pemindaian berkas tertunda. Minta pengelola server memeriksanya.</p>}
       {gagal > 0 && <p className="peringatan keras">{gagal} notifikasi gagal dikirim dalam 7 hari terakhir. Periksa server email dan sambungan internet server.</p>}
       <ul className="daftar">{butir.map(([ke, nama, ket]) => <li key={ke}><Link className="butir satu-kolom" href={ke}><strong>{nama}</strong><span className="redup kecil">{ket}</span></Link></li>)}</ul>
     </div>
