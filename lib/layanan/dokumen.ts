@@ -85,8 +85,8 @@ export async function dokumenTerlihat(p: PenggunaSesi): Promise<Prisma.dokumenWh
   }
   const jenis = await jenisDokumenTerlihat(p);
   if (!jenis.length) return null;
-  // Konsep keputusan yang belum terbit tidak pernah terbuka untuk PTSP.
-  return { dibatalkan_pada: null, jenis: { in: jenis }, ...(p.peran === "ptsp" && { NOT: { jenis: "pksi", permohonan: { status: { notIn: SELESAI } } } }) };
+  // Berkas arsip dan konsep keputusan yang belum terbit tidak pernah terbuka untuk PTSP.
+  return { dibatalkan_pada: null, jenis: { in: jenis }, ...(p.peran === "ptsp" && { permohonan_id: { not: null }, NOT: { jenis: "pksi", permohonan: { status: { notIn: SELESAI } } } }) };
 }
 
 /** Berkas yang belum lolos pindai hanya bisa dibuka pengunggahnya. Yang terinfeksi tidak bisa dibuka siapa pun. */
