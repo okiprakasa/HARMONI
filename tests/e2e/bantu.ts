@@ -17,7 +17,12 @@ export async function masuk(ctx: BrowserContext, akun: string) {
 let ke = 0;
 export const kirim = (r: APIRequestContext, alamat: string, data: unknown = {}, method = "POST") =>
   r.fetch(alamat, { method, data, headers: { origin: ASAL, "x-forwarded-for": `10.0.${process.pid % 250}.${++ke % 250}` } });
-export const idBaru = () => `8${String(Date.now()).slice(-7)}${Math.floor(Math.random() * 900 + 100)}`;
+let terakhir = 0;
+/** Tidak pernah kembar: waktunya selalu naik di satu proses, dan tiga digit akhirnya berbeda di tiap proses uji. */
+export const idBaru = () => {
+  terakhir = Math.max(terakhir + 1, Date.now());
+  return `8${String(terakhir).slice(-7)}${String(Number(process.env.TEST_WORKER_INDEX ?? 0) % 1000).padStart(3, "0")}`;
+};
 export const berkasId = async (id_nadine: string) => (await db.permohonan.findFirstOrThrow({ where: { id_nadine, dibatalkan_pada: null } })).id;
 
 const kotak = async (ke: string): Promise<{ ID: string }[]> =>
