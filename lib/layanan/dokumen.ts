@@ -1,13 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { catatAudit } from "@/lib/audit";
-import { db } from "@/lib/db";
+import { db, type Koneksi, type Prisma } from "@/lib/db";
 import { Galat } from "@/lib/galat";
+import { kabariPegawai } from "@/lib/notifikasi";
 import { ambilPengaturan } from "@/lib/pengaturan";
 import { penyimpanan } from "@/lib/penyimpanan";
 import type { PenggunaSesi } from "@/lib/sesi";
-import { JENIS_DOKUMEN, KLASBAR } from "@/lib/status";
+import { JENIS_DOKUMEN, KLASBAR, SELESAI } from "@/lib/status";
 import type { dokumen } from "@/lib/generated/prisma/client";
-import { pegangBerkas } from "./permohonan";
+import { milikPerusahaan, permintaanAktif } from "./importir";
+import { pegangBerkas, transaksi } from "./permohonan";
 
 const TIPE: Record<string, { mime: string; cocok: (b: Buffer) => boolean }> = {
   pdf: { mime: "application/pdf", cocok: (b) => b.subarray(0, 1024).includes("%PDF-") },
@@ -23,10 +25,13 @@ function zip(isi: string) {
 const DOKUMEN_TU = ["permohonan", "lampiran"];
 
 export async function unggah(p: PenggunaSesi, permohonan_id: string, jenis: string, berkas: File) {
+  const importir = p.peran === "importir";
+  if (importir) jenis = "data_tambahan";
   if (!JENIS_DOKUMEN[jenis]) throw new Galat("Jenis dokumen belum dipilih.", 422, "jenis");
   const b = await db.permohonan.findUnique({ where: { id: permohonan_id } });
   if (!b || b.dibatalkan_pada) throw new Galat("Permohonan tidak ditemukan atau sudah dibatalkan.", 404);
-  const boleh = p.peran === "tu" ? DOKUMEN_TU.includes(jenis) : pegangBerkas(p, b);
+  if (importir) await pastikanDiminta(db, p, permohonan_id);
+  const boleh = importir || (p.peran === "tu" ? DOKUMEN_TU.includes(jenis) : pegangBerkas(p, b));
   if (!boleh) throw new Galat("Anda tidak berhak menambah dokumen jenis ini pada berkas ini.", 403);
   const { maks_mb } = await ambilPengaturan("berkas");
   if (!berkas.size) throw new Galat("Berkas kosong. Pilih berkas lain.", 422);
@@ -36,14 +41,41 @@ export async function unggah(p: PenggunaSesi, permohonan_id: string, jenis: stri
   const tipe = TIPE[akhiran];
   if (!tipe?.cocok(isi)) throw new Galat("Jenis berkas tidak diterima. Gunakan PDF, DOCX, XLSX, JPG, atau PNG.", 415);
   const hash = createHash("sha256").update(isi).digest("hex");
-  if (await db.dokumen.findFirst({ where: { permohonan_id, hash, dibatalkan_pada: null } })) throw new Galat("Berkas yang sama sudah diunggah pada permohonan ini.", 409);
+  if (await db.dokumen.findFirst({ where: { permohonan_id, hash, dibatalkan_pada: null, ...(importir && { pemilik_id: p.id }) } })) throw new Galat("Berkas yang sama sudah diunggah pada permohonan ini.", 409);
   const kunci_simpan = randomUUID();
   await penyimpanan.simpan(kunci_simpan, isi);
-  const d = await db.dokumen.create({
-    data: { permohonan_id, jenis, nama_berkas: berkas.name.slice(-200), tipe: tipe.mime, ukuran: isi.length, hash, kunci_simpan, pemilik_id: p.id },
+  return transaksi(async (k) => {
+    if (importir) {
+      // Diperiksa lagi sambil mengunci berkas, karena permintaan datanya bisa saja baru ditutup.
+      await k.$queryRaw`SELECT id FROM permohonan WHERE id = ${permohonan_id}::uuid FOR UPDATE`;
+      await pastikanDiminta(k, p, permohonan_id);
+    }
+    const d = await k.dokumen.create({
+      data: { permohonan_id, jenis, nama_berkas: berkas.name.slice(-200), tipe: tipe.mime, ukuran: isi.length, hash, kunci_simpan, pemilik_id: p.id, dicatat_di_nadine: !importir },
+    });
+    if (importir && b.pelaksana_id) await kabariPegawai(k, b.pelaksana_id, { judul: "Data tambahan", isi: `Pemohon mengunggah data tambahan pada permohonan ${b.id_nadine}. Buka HARMONI untuk melihatnya.`, permohonan_id });
+    await catatAudit(k, p, "Mengunggah dokumen", "dokumen", d.id, null, { permohonan_id, jenis, ukuran: d.ukuran });
+    return d;
   });
-  await catatAudit(db, p, "Mengunggah dokumen", "dokumen", d.id, null, { permohonan_id, jenis, ukuran: d.ukuran });
-  return d;
+}
+
+async function pastikanDiminta(k: Koneksi, p: PenggunaSesi, id: string) {
+  const b = await k.permohonan.findFirst({ where: { id, ...milikPerusahaan(p) }, include: { permintaan_data: { where: { dibatalkan_pada: null } } } });
+  if (!b) throw new Galat("Permohonan tidak ditemukan.", 404);
+  if (!permintaanAktif(b)) throw new Galat("Tidak ada permintaan data yang sedang menunggu, sehingga berkas tidak bisa diunggah.", 409);
+}
+
+/** Dokumen yang boleh dibuka orang ini. Importir hanya mendapat unggahannya sendiri dan keputusan yang sudah terbit. */
+export async function dokumenTerlihat(p: PenggunaSesi): Promise<Prisma.dokumenWhereInput | null> {
+  if (p.peran === "importir") {
+    const { importir } = await ambilPengaturan("kolom_tampil");
+    return {
+      dibatalkan_pada: null, permohonan: milikPerusahaan(p),
+      OR: [{ pemilik_id: p.id }, ...(importir.dokumen ? [{ jenis: "pksi", permohonan: { status: { in: SELESAI } } }] : [])],
+    };
+  }
+  const jenis = await jenisDokumenTerlihat(p);
+  return jenis.length ? { dibatalkan_pada: null, jenis: { in: jenis } } : null;
 }
 
 /** Berkas yang belum lolos pindai hanya bisa dibuka pengunggahnya. Yang terinfeksi tidak bisa dibuka siapa pun. */
@@ -54,7 +86,7 @@ export function alasanTertutup(d: Pick<dokumen, "status_pindai" | "pemilik_id">,
 }
 
 const INTERNAL = ["shpib", "nota_pengantar"];
-export async function jenisDokumenTerlihat(p: PenggunaSesi): Promise<string[]> {
+async function jenisDokumenTerlihat(p: PenggunaSesi): Promise<string[]> {
   if (KLASBAR.includes(p.peran)) return Object.keys(JENIS_DOKUMEN);
   if (p.peran !== "ptsp") return [];
   const { ptsp } = await ambilPengaturan("kolom_tampil");

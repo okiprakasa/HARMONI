@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useKabar } from "./kabar";
 import { kirim } from "./kirim";
@@ -103,5 +104,32 @@ export function Keluar() {
       </div>
       <p className="redup kecil">Pakai pilihan kedua bila HP hilang atau Anda lupa keluar di komputer lain.</p>
     </div>
+  );
+}
+
+export function Telegram({ terhubung }: { terhubung: boolean }) {
+  const kabar = useKabar();
+  const router = useRouter();
+  const [tautan, setTautan] = useState("");
+  const [sibuk, setSibuk] = useState(false);
+  const kerjakan = async (cara: "POST" | "DELETE") => {
+    setSibuk(true);
+    const j = await kirim<{ tautan?: string }>("/api/telegram", {}, cara);
+    setSibuk(false);
+    if (!j.ok) return kabar({ teks: j.galat });
+    setTautan(j.data.tautan ?? "");
+    if (cara === "DELETE") { kabar({ teks: "Telegram diputus." }); router.refresh(); }
+  };
+  return (
+    <section className="lembar rapat">
+      <h2>Telegram</h2>
+      {terhubung ? (
+        <><p>Terhubung. Anda diberi tahu saat status permohonan berubah.</p><div><button type="button" className="tombol" disabled={sibuk} onClick={() => kerjakan("DELETE")}>Putuskan Telegram</button></div></>
+      ) : tautan ? (
+        <><p>Buka tautan ini di HP yang terpasang Telegram, lalu tekan Start. Tautan berlaku 15 menit dan hanya untuk Anda.</p><div className="baris"><a className="tombol" href={tautan} target="_blank" rel="noreferrer">Buka Telegram</a><button type="button" className="tombol polos" onClick={() => router.refresh()}>Periksa sambungan</button></div></>
+      ) : (
+        <><p>Terima kabar perubahan status lewat Telegram. Isinya hanya kalimat umum.</p><div><button type="button" className="tombol" disabled={sibuk} onClick={() => kerjakan("POST")}>Hubungkan Telegram</button></div></>
+      )}
+    </section>
   );
 }

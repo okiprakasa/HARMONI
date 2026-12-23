@@ -12,4 +12,6 @@ export const lingkungan = {
   KUNCI_RAHASIA: kunci.rahasia, SMTP_HOST: "localhost", SMTP_PORT: "1025", SMTP_USER: "", EMAIL_PENGIRIM: "HARMONI <harmoni@contoh.go.id>",
   VAPID_PUBLIC_KEY: kunci.publicKey, VAPID_PRIVATE_KEY: kunci.privateKey, VAPID_KONTAK: "mailto:uji@contoh.go.id",
   CLAMAV_HOST: process.env.CLAMAV_HOST ?? "localhost", CLAMAV_PORT: "3310", FOLDER_BERKAS: path.resolve(".uji/berkas"), MODE_PROTOTIPE: "ya",
+  // Bot tiruan dijalankan oleh ujinya sendiri. Tidak ada pesan uji yang sampai ke Telegram.
+  TELEGRAM_API: "http://127.0.0.1:3199", TELEGRAM_BOT_TOKEN: "uji", TELEGRAM_BOT_NAMA: "harmoni_uji_bot",
 };

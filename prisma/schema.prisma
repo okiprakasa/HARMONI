@@ -15,6 +15,7 @@ enum Peran {
   direktur
   ptsp
   admin
+  importir
 }
 
 enum StatusPermohonan {
@@ -49,6 +50,12 @@ enum StatusPindai {
   terinfeksi
 }
 
+enum StatusPengajuan {
+  menunggu
+  disetujui
+  ditolak
+}
+
 enum StatusTiket {
   menunggu
   dijawab
@@ -63,14 +70,17 @@ enum StatusKirim {
 }
 
 model pengguna {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  nama        String
-  email       String   @unique
-  peran       Peran
-  seksi       String?
-  aktif       Boolean  @default(true)
-  dibuat_pada DateTime @default(now()) @db.Timestamptz
+  id            String   @id @default(uuid(7)) @db.Uuid
+  nama          String
+  email         String   @unique
+  peran         Peran
+  seksi         String?
+  aktif         Boolean  @default(true)
+  perusahaan_id String?  @db.Uuid // wajib untuk importir, dijaga di migrasi SQL
+  dibuat_pada   DateTime @default(now()) @db.Timestamptz
 
+  perusahaan     perusahaan?      @relation(fields: [perusahaan_id], references: [id])
+  telegram       telegram?
   sesi           sesi[]
   berkas         permohonan[]     @relation("pelaksana")
   riwayat        riwayat_status[]
@@ -85,6 +95,7 @@ model pengguna {
 model otp {
   id          String    @id @default(uuid(7)) @db.Uuid
   email       String
+  guna        String    @default("masuk") // masuk atau daftar
   kode_hash   String
   kedaluwarsa DateTime  @db.Timestamptz
   percobaan   Int       @default(0)
@@ -111,10 +122,48 @@ model importir {
   alamat          String?
   telepon         String?
   email           String?
+  perusahaan_id   String?      @db.Uuid // terisi bila perusahaannya punya akun
   dibuat_pada     DateTime     @default(now()) @db.Timestamptz
   permohonan      permohonan[]
+  perusahaan      perusahaan?  @relation(fields: [perusahaan_id], references: [id])
 
   @@index([nama])
+  @@index([perusahaan_id])
+}
+
+/// Perusahaan yang nomor identitasnya sudah dicocokkan TU.
+model perusahaan {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  nama            String
+  nomor_identitas String     @unique // huruf dan angka saja
+  dibuat_pada     DateTime   @default(now()) @db.Timestamptz
+  pengguna        pengguna[]
+  importir        importir[]
+}
+
+model pengajuan_akun {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  nama            String
+  email           String
+  perusahaan      String
+  nomor_identitas String
+  status          StatusPengajuan @default(menunggu)
+  alasan          String?
+  diputus_oleh    String?         @db.Uuid
+  diputus_pada    DateTime?       @db.Timestamptz
+  dibuat_pada     DateTime        @default(now()) @db.Timestamptz
+
+  @@index([status])
+}
+
+/// Sambungan ke Telegram. Kodenya sekali pakai dan nomor obrolannya terenkripsi.
+model telegram {
+  pengguna_id String    @id @db.Uuid
+  kode_hash   String?   @unique
+  kode_sampai DateTime? @db.Timestamptz
+  chat_hash   String?   @unique
+  chat_id     String?
+  pengguna    pengguna  @relation(fields: [pengguna_id], references: [id])
 }
 
 // id_nadine unik di antara permohonan yang tidak dibatalkan. Indeksnya ditulis di migrasi SQL.

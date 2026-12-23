@@ -19,7 +19,7 @@ export default async function Lainnya() {
       </FormPengaturan>
       <h2>Notifikasi</h2>
       <FormPengaturan kunci="notifikasi" hariIni={h} susun="ya">
-        <div><label className="pilih"><input type="checkbox" name="push" defaultChecked={n.push} />Notifikasi HP</label><label className="pilih"><input type="checkbox" name="email" defaultChecked={n.email} />Email ke pemohon</label></div>
+        <div><label className="pilih"><input type="checkbox" name="push" defaultChecked={n.push} />Notifikasi HP</label><label className="pilih"><input type="checkbox" name="email" defaultChecked={n.email} />Email ke pemohon</label><label className="pilih"><input type="checkbox" name="telegram" defaultChecked={n.telegram ?? false} />Telegram untuk yang menghubungkan akunnya</label>{!process.env.TELEGRAM_BOT_TOKEN && <p className="redup kecil">Bot Telegram belum dipasang di server, jadi pilihan ini belum berpengaruh.</p>}</div>
         <Isian nama="tunda_detik" type="number" label="Jeda sebelum email status dikirim (detik)" defaultValue={n.tunda_detik} bantu="Memberi waktu untuk mengurungkan status yang salah pilih." />
       </FormPengaturan>
       <h2>Tanya analis</h2>

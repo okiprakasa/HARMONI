@@ -11,13 +11,13 @@ export default async function KolomTampilHalaman() {
   const a = await ambilPengaturan("kolom_tampil");
   return (
     <div className="tumpuk" style={{ maxWidth: 800 }}>
-      <div className="rapat"><h1>Kolom yang tampil</h1><p>Tahap, tanggal tahap, dan keterangan selalu tampil untuk semua pihak. Kolom importir mulai dipakai pada tahap 2.</p></div>
+      <div className="rapat"><h1>Kolom yang tampil</h1><p>Tahap, tanggal tahap, dan keterangan selalu tampil untuk semua pihak. Importir selalu bisa membuka unggahannya sendiri. Baris dokumen mengatur unduhan PKSI.</p></div>
       <FormPengaturan kunci="kolom_tampil" hariIni={hariIni()}>
         <table>
           <thead><tr><th>Data</th>{PIHAK.map(([k, n]) => <th key={k}>{n}</th>)}</tr></thead>
           <tbody>
             {(Object.entries(KOLOM) as [Kolom, string][]).map(([k, nama]) => (
-              <tr key={k}><td>{nama}</td>{PIHAK.map(([p, n]) => <td key={p}>{p === "publik" && (k === "dokumen" || k === "catatan") ? <><input type="checkbox" name={`${p}.${k}`} hidden /><span className="redup kecil">Selalu tertutup</span></> : <label className="pilih"><input type="checkbox" name={`${p}.${k}`} defaultChecked={a[p][k]} /><span className="sr">{nama} untuk {n}</span></label>}</td>)}</tr>
+              <tr key={k}><td>{nama}</td>{PIHAK.map(([p, n]) => <td key={p}>{(k === "catatan" && p !== "ptsp") || (k === "dokumen" && p === "publik") ? <><input type="checkbox" name={`${p}.${k}`} hidden /><span className="redup kecil">Selalu tertutup</span></> : <label className="pilih"><input type="checkbox" name={`${p}.${k}`} defaultChecked={a[p][k]} /><span className="sr">{nama} untuk {n}</span></label>}</td>)}</tr>
             ))}
           </tbody>
         </table>

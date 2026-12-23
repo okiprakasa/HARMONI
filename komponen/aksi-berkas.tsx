@@ -76,13 +76,13 @@ export function TambahRujukan({ id }: { id: string }) {
   );
 }
 
-export function UnggahDokumen({ id, jenis, maks }: { id: string; jenis: [string, string][]; maks: number }) {
+export function UnggahDokumen({ id, jenis, maks, utama }: { id: string; jenis?: [string, string][]; maks: number; utama?: boolean }) {
   return (
     <FormDialog
-      berkas alamat={`/api/permohonan/${id}/dokumen`} tombol="Unggah dokumen" judul="Unggah dokumen" simpan="Unggah dokumen" berhasil="Dokumen terunggah dan sedang dipindai antivirus."
+      berkas alamat={`/api/permohonan/${id}/dokumen`} tombol={utama ? "Unggah data tambahan" : "Unggah dokumen"} judul={utama ? "Unggah data tambahan" : "Unggah dokumen"} gaya={utama ? "tombol utama" : "tombol"} simpan={utama ? "Unggah data tambahan" : "Unggah dokumen"} berhasil="Dokumen terunggah dan sedang dipindai antivirus."
       anak={(g) => (
         <>
-          <Bungkus nama="jenis" label="Jenis dokumen" galat={g}><select {...sifat("jenis", g)}>{jenis.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Bungkus>
+          {jenis && <Bungkus nama="jenis" label="Jenis dokumen" galat={g}><select {...sifat("jenis", g)}>{jenis.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Bungkus>}
           <Isian nama="berkas" type="file" label="Berkas" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" galat={g} bantu={`PDF, DOCX, XLSX, JPG, atau PNG. Paling besar ${maks} MB.`} />
         </>
       )}
