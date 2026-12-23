@@ -2,6 +2,7 @@ import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { alamatLokal } from "@/lib/pustaka/ai-lokal";
 import { berlakuSampai, ciriDari, keadaanKajian, kemiripan, kenaliTag, rapiPos, tebakJenis, tebakNama, type Padanan } from "@/lib/pustaka/aturan";
+import { lepasXml } from "@/lib/pustaka/baca-berkas";
 import { bukaZip, ukuranBukaZip } from "@/lib/zip";
 
 const padanan: Padanan[] = [
@@ -90,4 +91,11 @@ it("ZIP dibuka dengan batas ukuran", () => {
   expect(bukaZip(zip, "word/document.xml")[0]!.equals(data)).toBe(true);
   expect(() => bukaZip(zip, "word/document.xml", 100)).toThrow();
   expect(ukuranBukaZip(Buffer.from("bukan zip"))).toBe(0);
+});
+
+it("teks DOCX dan XLSX dibaca sekali jalan", () => {
+  expect(lepasXml("<w:p><w:r><w:t>Susu &amp; lemak</w:t><w:tab/><w:t>12%</w:t></w:r></w:p><w:p>B</w:p>")).toBe("Susu & lemak\t12%\nB\n");
+  expect(lepasXml("<si><t>A</t></si><si><t>B</t></si>")).toBe("A\nB\n");
+  expect(lepasXml("&amp;lt;b&gt; &#38;lt; &#x41;")).toBe("&lt;b> &lt; A");
+  expect(lepasXml("<scr<script>ipt>x <script")).toBe("ipt>x ");
 });

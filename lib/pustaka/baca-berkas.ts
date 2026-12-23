@@ -11,10 +11,11 @@ const alat = async (nama: string, arg: string[], detik = 60) =>
   (await jalankan(nama, arg, { timeout: detik * 1000, killSignal: "SIGKILL", maxBuffer: 30 * 1_048_576, encoding: "utf8", env: { PATH: process.env.PATH ?? "", LANG: "C.UTF-8", OMP_THREAD_LIMIT: "1", NODE_ENV: "production" } })).stdout;
 export const MAKS_TEKS = 400_000;
 
-const lepasXml = (s: string) => s
-  .replace(/<w:tab\b[^>]*\/>/g, "\t").replace(/<w:br\b[^>]*\/>|<\/w:p>|<\/w:tr>/g, "\n").replace(/<\/w:tc>/g, "\t").replace(/<[^>]+>/g, "")
-  .replace(/&#x([0-9a-f]+);/gi, (_, x: string) => aman(parseInt(x, 16))).replace(/&#(\d+);/g, (_, x: string) => aman(Number(x)))
-  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+const PEMISAH: [RegExp, string][] = [[/^(?:w:tab\b|\/w:tc$)/, "\t"], [/^(?:w:br\b|\/w:p$|\/w:tr$|\/si$)/, "\n"]];
+const ENTITAS: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
+/** Setiap tag dan kode karakter dibaca satu kali, sehingga hasilnya tidak pernah dibaca ulang sebagai tag baru. */
+export const lepasXml = (s: string) => s.replace(/<([^>]*)>?|&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (asli, tag?: string, heks?: string, angka?: string, nama?: string) =>
+  tag !== undefined ? (PEMISAH.find(([p]) => p.test(tag))?.[1] ?? "") : heks ? aman(parseInt(heks, 16)) : angka ? aman(Number(angka)) : (ENTITAS[nama!] ?? asli));
 const aman = (n: number) => (n > 31 && n < 0x110000 && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : " ");
 
 /** Teks untuk pencarian. Hasil pindai dibaca dengan Tesseract di server ini, tanpa layanan luar. */
@@ -24,7 +25,7 @@ export async function bacaTeks(isi: Buffer, tipe: string, maksHalaman: number): 
     const bagian = bukaZip(isi, /^word\/(?:document|header\d*|footer\d*|footnotes|endnotes)\.xml$/);
     return { teks: rapi(bagian.map((b) => lepasXml(b.toString("utf8"))).join("\n")), ocr: false };
   }
-  if (tipe.includes("spreadsheetml")) return { teks: rapi(bukaZip(isi, "xl/sharedStrings.xml").map((b) => lepasXml(b.toString("utf8").replace(/<\/si>/g, "\n"))).join("\n")), ocr: false };
+  if (tipe.includes("spreadsheetml")) return { teks: rapi(bukaZip(isi, "xl/sharedStrings.xml").map((b) => lepasXml(b.toString("utf8"))).join("\n")), ocr: false };
   const folder = await mkdtemp(path.join(tmpdir(), "harmoni-baca-"));
   try {
     const asal = path.join(folder, "asal");
