@@ -49,6 +49,12 @@ enum StatusPindai {
   terinfeksi
 }
 
+enum StatusTiket {
+  menunggu
+  dijawab
+  selesai
+}
+
 enum StatusKirim {
   antre
   terkirim
@@ -65,11 +71,15 @@ model pengguna {
   aktif       Boolean  @default(true)
   dibuat_pada DateTime @default(now()) @db.Timestamptz
 
-  sesi        sesi[]
-  berkas      permohonan[]       @relation("pelaksana")
-  riwayat     riwayat_status[]
-  langganan   langganan_push[]
-  notifikasi  notifikasi[]
+  sesi           sesi[]
+  berkas         permohonan[]     @relation("pelaksana")
+  riwayat        riwayat_status[]
+  langganan      langganan_push[]
+  notifikasi     notifikasi[]
+  tiket_dibuat   tiket[]          @relation("pembuat")
+  tiket_dipegang tiket[]          @relation("petugas")
+  pesan_tiket    pesan_tiket[]
+  piket          piket[]
 }
 
 model otp {
@@ -109,40 +119,40 @@ model importir {
 
 // id_nadine unik di antara permohonan yang tidak dibatalkan. Indeksnya ditulis di migrasi SQL.
 model permohonan {
-  id                  String           @id @default(uuid(7)) @db.Uuid
-  id_nadine           String
-  kode_verifikasi     String // hash
-  jenis               JenisPermohonan  @default(baru)
-  asal_id             String?          @db.Uuid
-  importir_id         String           @db.Uuid
-  nama_barang         String
-  merek               String?
-  data_pendukung      String?
-  uraian              String?
-  ada_contoh          Boolean          @default(false)
-  contoh_diminta      Boolean          @default(false)
-  pelabuhan           String?
-  pos_pendapat        String?
-  sedang_pib          Boolean          @default(false)
-  sedang_keberatan    Boolean          @default(false)
-  nomor_surat         String?
-  tanggal_surat       DateTime?        @db.Date
-  tanggal_diterima    DateTime         @db.Date
-  tanggal_lengkap     DateTime         @db.Date
-  seksi               String?
-  pelaksana_id        String?          @db.Uuid
-  status              StatusPermohonan @default(terdaftar)
-  nomor_pksi          String?
-  tanggal_pksi        DateTime?        @db.Date
-  pos_tetap           String?
-  nomor_tolak         String?
-  tanggal_tolak       DateTime?        @db.Date
-  alasan_tolak        String?
-  versi_aturan_jam    String?          @db.Uuid
-  aturan_jam          Json // salinan aturan yang berlaku saat permohonan diterima
-  dibatalkan_pada     DateTime?        @db.Timestamptz
-  alasan_batal        String?
-  dibuat_pada         DateTime         @default(now()) @db.Timestamptz
+  id               String           @id @default(uuid(7)) @db.Uuid
+  id_nadine        String
+  kode_verifikasi  String // hash
+  jenis            JenisPermohonan  @default(baru)
+  asal_id          String?          @db.Uuid
+  importir_id      String           @db.Uuid
+  nama_barang      String
+  merek            String?
+  data_pendukung   String?
+  uraian           String?
+  ada_contoh       Boolean          @default(false)
+  contoh_diminta   Boolean          @default(false)
+  pelabuhan        String?
+  pos_pendapat     String?
+  sedang_pib       Boolean          @default(false)
+  sedang_keberatan Boolean          @default(false)
+  nomor_surat      String?
+  tanggal_surat    DateTime?        @db.Date
+  tanggal_diterima DateTime         @db.Date
+  tanggal_lengkap  DateTime         @db.Date
+  seksi            String?
+  pelaksana_id     String?          @db.Uuid
+  status           StatusPermohonan @default(terdaftar)
+  nomor_pksi       String?
+  tanggal_pksi     DateTime?        @db.Date
+  pos_tetap        String?
+  nomor_tolak      String?
+  tanggal_tolak    DateTime?        @db.Date
+  alasan_tolak     String?
+  versi_aturan_jam String?          @db.Uuid
+  aturan_jam       Json // salinan aturan yang berlaku saat permohonan diterima
+  dibatalkan_pada  DateTime?        @db.Timestamptz
+  alasan_batal     String?
+  dibuat_pada      DateTime         @default(now()) @db.Timestamptz
 
   importir        importir          @relation(fields: [importir_id], references: [id])
   pelaksana       pengguna?         @relation("pelaksana", fields: [pelaksana_id], references: [id])
@@ -155,6 +165,7 @@ model permohonan {
   dokumen         dokumen[]
   rujukan         rujukan_nadine[]
   notifikasi      notifikasi[]
+  tiket           tiket[]
 
   @@index([id_nadine])
   @@index([status])
@@ -269,19 +280,64 @@ model pengaturan {
 }
 
 model faq {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  urutan         Int       @default(autoincrement())
+  id             String       @id @default(uuid(7)) @db.Uuid
+  urutan         Int          @default(autoincrement())
   topik          String
   pertanyaan     String
   jawaban        String
   dasar          String
-  status         StatusFaq @default(draf)
+  status         StatusFaq    @default(draf)
   usulan         Json? // perubahan pada FAQ tayang yang menunggu persetujuan
   catatan        String? // hanya untuk pegawai Klasbar
-  diusulkan_oleh String?   @db.Uuid
-  disetujui_oleh String?   @db.Uuid
-  mutakhir       DateTime  @db.Date
-  diarsipkan     DateTime? @db.Timestamptz
+  diusulkan_oleh String?      @db.Uuid
+  disetujui_oleh String?      @db.Uuid
+  mutakhir       DateTime     @db.Date
+  diarsipkan     DateTime?    @db.Timestamptz
+  pesan_tiket    pesan_tiket?
+}
+
+model tiket {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  nomor         Int           @unique @default(autoincrement())
+  topik         String
+  pertanyaan    String
+  permohonan_id String?       @db.Uuid
+  pembuat_id    String        @db.Uuid
+  petugas_id    String?       @db.Uuid // kosong berarti dipegang Kasi
+  status        StatusTiket   @default(menunggu)
+  batas         DateTime      @db.Date // target jawaban pertama
+  naik_pada     DateTime?     @db.Timestamptz
+  dijawab_pada  DateTime?     @db.Timestamptz // jawaban pertama
+  dibuat_pada   DateTime      @default(now()) @db.Timestamptz
+  permohonan    permohonan?   @relation(fields: [permohonan_id], references: [id])
+  pembuat       pengguna      @relation("pembuat", fields: [pembuat_id], references: [id])
+  petugas       pengguna?     @relation("petugas", fields: [petugas_id], references: [id])
+  pesan         pesan_tiket[]
+
+  @@index([status, batas])
+  @@index([petugas_id])
+}
+
+model pesan_tiket {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tiket_id    String   @db.Uuid
+  penulis_id  String   @db.Uuid
+  jawaban     Boolean // benar bila ditulis analis
+  isi         String
+  faq_id      String?  @unique @db.Uuid
+  dibuat_pada DateTime @default(now()) @db.Timestamptz
+  tiket       tiket    @relation(fields: [tiket_id], references: [id])
+  penulis     pengguna @relation(fields: [penulis_id], references: [id])
+  faq         faq?     @relation(fields: [faq_id], references: [id])
+
+  @@index([tiket_id])
+}
+
+/// Satu petugas per hari kerja.
+model piket {
+  tanggal     DateTime @id @db.Date
+  pengguna_id String   @db.Uuid
+  pengguna    pengguna @relation(fields: [pengguna_id], references: [id])
 }
 
 model langganan_push {

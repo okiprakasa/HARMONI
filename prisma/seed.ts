@@ -1,10 +1,14 @@
 // Data contoh. Semua nama, nomor, dan alamat di berkas ini fiktif.
 import { db } from "@/lib/db";
 import { daftarkan, pindahStatus, transaksi } from "@/lib/layanan/permohonan";
+import { buatTiket, balasTiket } from "@/lib/layanan/tiket";
+import { hariKerjaMulai, tambahHariKerja } from "@/lib/hari-kerja";
+import { ambilLibur } from "@/lib/pengaturan";
 import { skemaPermohonan, skemaStatus } from "@/lib/layanan/skema";
 import type { Peran } from "@/lib/generated/prisma/enums";
 import type { Status } from "@/lib/status";
-import { keDate } from "@/lib/waktu";
+import type { PenggunaSesi } from "@/lib/sesi";
+import { hariIni, keDate } from "@/lib/waktu";
 import { FAQ_AWAL } from "./faq-awal";
 
 if (await db.pengguna.count()) {
@@ -19,7 +23,7 @@ const PEGAWAI: [string, string, Peran, string?][] = [
   ["Kepala Seksi Contoh I", "kasi1", "kasi", "Seksi Contoh I"], ["Kepala Seksi Contoh II", "kasi2", "kasi", "Seksi Contoh II"],
   ["Kasubdit Contoh", "kasubdit", "kasubdit"], ["Direktur Contoh", "direktur", "direktur"], ["Petugas PTSP Contoh", "ptsp", "ptsp"],
 ];
-const orang: Record<string, { id: string; nama: string; seksi: string | null }> = {};
+const orang: Record<string, PenggunaSesi> = {};
 for (const [nama, akun, peran, seksi] of PEGAWAI) orang[akun] = await db.pengguna.create({ data: { nama, email: `${akun}@contoh.go.id`, peran, seksi } });
 
 await db.hari_libur.createMany({ data: [
@@ -72,5 +76,14 @@ await berkas("90001244", "PT Tekstil Contoh Raya", "Kain Lapis Contoh", "2026-12
 await berkas("90001245", "CV Plastik Contoh Makmur", "Film Laminasi Contoh", "2026-12-21", null, [["dalam_disposisi", "2026-12-21"]]);
 await berkas("90001246", "PT Farma Contoh Utama", "Kapsul Kosong Contoh", "2026-12-22", null, []);
 await berkas("90001247", "PT Mesin Contoh Karya", "Pompa Celup Contoh", "2026-10-05", "pelaksana3", [["diterima_pelaksana", "2026-10-06"], ["pemeriksaan_awal", "2026-10-07"], ["penyusunan_kajian", "2026-10-12"], ["reviu", "2026-10-26"], ["persetujuan_direktur", "2026-10-30"], ["ditolak", "2026-11-03", { nomor: "S-CTH-41/2026", alasan: "Data teknis yang disampaikan tidak cukup untuk identifikasi barang." }]]);
+// Piket dua minggu ke depan dan pertanyaan PTSP
+const libur = await ambilLibur();
+for (let i = 0, t = hariKerjaMulai(hariIni(), libur); i < 10; i++, t = tambahHariKerja(t, 1, libur)) await db.piket.create({ data: { tanggal: keDate(t), pengguna_id: orang[`pelaksana${(i % 3) + 1}`]!.id } });
+const tanya = (topik: string, pertanyaan: string, id_nadine: string | null = null) => transaksi((k) => buatTiket(k, { topik, pertanyaan, id_nadine }, orang.ptsp!));
+const { id: terjawab } = await tanya("Barang contoh", "Pemohon bertanya apakah barang contoh bisa dikirim lewat pos. Bagaimana sebaiknya dijawab?");
+const pemegang = await db.tiket.findUniqueOrThrow({ where: { id: terjawab } });
+const penjawab = Object.values(orang).find((x) => x.id === pemegang.petugas_id)!;
+await transaksi((k) => balasTiket(k, terjawab, "Ya, bisa dikirim lewat pos. Cantumkan ID Nadine permohonan pada kemasan supaya mudah dicocokkan.", penjawab));
+await tanya("Perkembangan permohonan", "Pemohon menanyakan apakah hasil uji lab sudah diterima untuk permohonan ini.", "90001242");
 console.log("Data contoh dibuat. Akun masuk: tu, pelaksana1, kasi1, kasubdit, direktur, ptsp, admin, semuanya @contoh.go.id");
 await db.$disconnect();

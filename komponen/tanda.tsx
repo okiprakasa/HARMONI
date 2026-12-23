@@ -1,5 +1,5 @@
 import type { Hitungan } from "@/lib/layanan/permohonan";
-import { tglPanjang } from "@/lib/waktu";
+import { tglPanjang, tglPendek } from "@/lib/waktu";
 
 export function Tanda({ h, selesai }: { h: Hitungan; selesai?: boolean }) {
   if (selesai) return <span className="tanda selesai">Selesai</span>;
@@ -11,3 +11,11 @@ export function Tanda({ h, selesai }: { h: Hitungan; selesai?: boolean }) {
 }
 export const kalimatBatas = (h: Hitungan) =>
   h.batasData ? `Batas pemohon ${tglPanjang(h.batasData)}` : h.batas ? `Batas ${tglPanjang(h.batas)}` : "Hitungan berhenti sementara";
+
+export function TandaTiket({ t }: { t: { status: "menunggu" | "dijawab" | "selesai"; batas: string; lewat: boolean; lanjutan: boolean } }) {
+  if (t.status === "selesai") return <span className="tanda biasa">Selesai</span>;
+  if (t.status === "dijawab") return <span className="tanda selesai">Sudah dijawab</span>;
+  if (t.lewat) return <span className="tanda lewat">Lewat target</span>;
+  if (t.lanjutan) return <span className="tanda mendekati">Pertanyaan lanjutan</span>;
+  return <span className="tanda biasa">Target {tglPendek(t.batas)}</span>;
+}

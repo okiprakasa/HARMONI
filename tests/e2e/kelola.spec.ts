@@ -110,10 +110,16 @@ test.describe.serial("pengaturan", () => {
       await page.getByRole("button", { name: "Simpan pengaturan" }).click();
       await expect(page.getByText("langsung berlaku.")).toBeVisible();
       await masuk(context, "ptsp");
-      return (await kirim(page.request, "/api/cari", { q: "90001234" })).text();
+      const t = await db.tiket.findFirstOrThrow({ where: { topik: "Barang contoh" }, orderBy: { nomor: "asc" } });
+      const halaman = await Promise.all(["/tiket", `/tiket/${t.id}`].map(async (h) => (await page.request.get(h)).text()));
+      return [await (await kirim(page.request, "/api/cari", { q: "90001234" })).text(), ...halaman];
     };
-    expect(await ubah(false)).not.toContain("Analis Contoh");
-    expect(await ubah(true)).toContain("Analis Contoh Satu");
+    const tertutup = await ubah(false);
+    for (const t of tertutup) expect(t).not.toContain("Analis Contoh");
+    expect(tertutup[2]).toContain("Analis Klasbar");
+    const terbuka = await ubah(true);
+    expect(terbuka[0]).toContain("Analis Contoh Satu");
+    expect(terbuka[2]).toContain("Analis Contoh");
   });
 });
 

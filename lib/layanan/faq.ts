@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { catatAudit } from "@/lib/audit";
-import type { Koneksi, Prisma } from "@/lib/db";
+import { db, type Koneksi, type Prisma } from "@/lib/db";
 import { Galat } from "@/lib/galat";
 import type { PenggunaSesi } from "@/lib/sesi";
 import { hariIni, keDate } from "@/lib/waktu";
@@ -37,3 +37,5 @@ export async function putuskanFaq(k: Koneksi, id: string, setuju: boolean, p: Pe
   });
   await catatAudit(k, p, setuju ? "Menyetujui FAQ" : "Mengembalikan FAQ", "faq", id, null, usulan);
 }
+
+export const topikFaq = async () => (await db.faq.findMany({ where: { diarsipkan: null }, distinct: ["topik"], select: { topik: true }, orderBy: { topik: "asc" } })).map((x) => x.topik);

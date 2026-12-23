@@ -10,3 +10,4 @@ export async function daftarSeksi(): Promise<string[]> {
   const s = await db.pengguna.findMany({ where: { aktif: true, seksi: { not: null } }, distinct: ["seksi"], select: { seksi: true }, orderBy: { seksi: "asc" } });
   return s.map((x) => x.seksi!);
 }
+export const pelaksanaAktif = () => db.pengguna.findMany({ where: { peran: "pelaksana", aktif: true }, orderBy: [{ seksi: "asc" }, { nama: "asc" }], select: { id: true, nama: true, seksi: true } });

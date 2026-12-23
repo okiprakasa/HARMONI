@@ -13,6 +13,7 @@ import { alasanTertutup, jenisDokumenTerlihat } from "@/lib/layanan/dokumen";
 import { bolehUrungkan, hitungan, langkahUntuk, pegangBerkas, SERTA } from "@/lib/layanan/permohonan";
 import { pelaksanaSeksi } from "@/lib/layanan/seksi";
 import { saringLuar } from "@/lib/layanan/tampil";
+import { namaTiket, PERAN_TIKET } from "@/lib/layanan/tiket";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
 import { JENIS_DOKUMEN, KLASBAR, STATUS, sudahSelesai, tampilPos } from "@/lib/status";
@@ -56,6 +57,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
         <div className="rapat"><h1>{luar.barang ?? `Permohonan ${luar.id_nadine}`}</h1><p className="redup">ID Nadine {luar.id_nadine}. Tahap sekarang: {luar.tahap}.</p></div>
         <section className="lembar"><h2>Garis jejak</h2><GarisJejak titik={luar.jejak} /><RincianLuar d={luar} /></section>
         {daftarDokumen && <section className="lembar"><h2>Dokumen</h2>{daftarDokumen}</section>}
+        <div><Link className="tombol" href={`/tiket/baru?nadine=${b.id_nadine}`}>Tanya analis tentang berkas ini</Link></div>
         <BuatKode id={id} />
       </div>
     );
@@ -67,12 +69,13 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   const tu = p.peran === "tu" && !batal;
   const langkah = batal ? [] : langkahUntuk(p, b);
   const selesai = sudahSelesai(b.status);
-  const [riwayat, aturan, { maks_mb }, pelaksana, notif] = await Promise.all([
+  const [riwayat, aturan, { maks_mb }, pelaksana, notif, tiket] = await Promise.all([
     db.riwayat_status.findMany({ where: { permohonan_id: id }, orderBy: { urutan: "asc" }, include: { pelaku: { select: { nama: true } } } }),
     b.versi_aturan_jam ? db.pengaturan.findUnique({ where: { id: b.versi_aturan_jam } }) : null,
     ambilPengaturan("berkas"),
     p.peran === "kasi" ? pelaksanaSeksi(p.seksi) : [],
     db.notifikasi.findMany({ where: { permohonan_id: id, kanal: "email" }, orderBy: { dibuat_pada: "desc" }, take: 5 }),
+    PERAN_TIKET.includes(p.peran) ? db.tiket.findMany({ where: { permohonan_id: id }, orderBy: { nomor: "desc" }, select: { id: true, nomor: true, topik: true } }) : [],
   ]);
   const surat = (r: (typeof riwayat)[number]) => {
     const d = b.permintaan_data.find((x) => x.riwayat_id === r.id), u = b.uji_lab.find((x) => x.riwayat_id === r.id), s = b.uji_lab.find((x) => x.riwayat_selesai_id === r.id);
@@ -171,6 +174,12 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
               <ul className="rapat kecil" style={{ listStyle: "none", margin: 0, padding: 0 }}>
                 {notif.map((n) => <li key={n.id}>{n.judul}<div className="redup">{{ antre: n.galat ? `Belum terkirim, dicoba lagi (${n.percobaan} kali)` : "Menunggu dikirim", terkirim: `Terkirim ${n.dikirim_pada ? waktuLokal(n.dikirim_pada) : ""}`, gagal: "Gagal dikirim setelah beberapa kali dicoba", batal: "Tidak jadi dikirim" }[n.status]}</div></li>)}
               </ul>
+            </section>
+          )}
+          {tiket.length > 0 && (
+            <section className="lembar">
+              <h2>Pertanyaan PTSP</h2>
+              <ul className="rapat" style={{ listStyle: "none", margin: 0, padding: 0 }}>{tiket.map((t) => <li key={t.id}><Link href={`/tiket/${t.id}`}>{namaTiket(t)}, {t.topik}</Link></li>)}</ul>
             </section>
           )}
           {tu && <BuatKode id={id} />}

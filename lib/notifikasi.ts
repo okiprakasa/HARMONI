@@ -18,10 +18,10 @@ async function antre(k: Koneksi, n: Baru) {
 // Isi selalu berupa kalimat umum, karena pesan melewati layanan pihak ketiga (spesifikasi bagian 9).
 
 export async function kabariPegawai(
-  k: Koneksi, pengguna_id: string, a: { judul: string; isi: string; permohonan_id: string; riwayat_id?: string; kunci_unik?: string },
+  k: Koneksi, pengguna_id: string, a: { judul: string; isi: string; permohonan_id?: string; riwayat_id?: string; tautan?: string; kunci_unik?: string },
 ) {
   if (!(await ambilPengaturan("notifikasi", k)).push) return;
-  await antre(k, { kanal: "push", pengguna_id, tautan: `/permohonan/${a.permohonan_id}`, ...a });
+  await antre(k, { kanal: "push", pengguna_id, tautan: a.permohonan_id ? `/permohonan/${a.permohonan_id}` : "/", ...a });
 }
 
 export async function kirimKodeVerifikasi(k: Koneksi, p: { id: string; id_nadine: string }, email: string, kode: string) {

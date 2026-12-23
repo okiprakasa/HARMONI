@@ -9,6 +9,7 @@ import { ambilLibur, ambilPengaturan } from "./pengaturan";
 import { penyimpanan } from "./penyimpanan";
 import { pindai } from "./pindai";
 import { hitungan, SERTA } from "./layanan/permohonan";
+import { naikkanTiket } from "./layanan/tiket";
 import { hariIni } from "./waktu";
 
 const g = globalThis as { harmoniBoss?: PgBoss; harmoniMulai?: boolean };
@@ -110,7 +111,7 @@ export async function mulaiPekerjaan() {
     await boss.work<{ id: string }>("kirim-notifikasi", { pollingIntervalSeconds: 1 }, async (jobs) => { for (const j of jobs) await kirimSatu(j.data.id); });
     await boss.work<{ id: string }>("pindai-dokumen", { pollingIntervalSeconds: 1 }, async (jobs) => { for (const j of jobs) await pindaiSatu(j.data.id); });
     await boss.work("sapu", async () => { await sapu(); });
-    await boss.work("harian", async () => { await periksaBatas(); await bersihkan(); await bangunkanAntrean(); });
+    await boss.work("harian", async () => { await periksaBatas(); await naikkanTiket(); await bersihkan(); await bangunkanAntrean(); });
     await boss.schedule("sapu", "* * * * *", null, { tz: "Asia/Jakarta" });
     await boss.schedule("harian", "0 7 * * *", null, { tz: "Asia/Jakarta" });
     g.harmoniBoss = boss;

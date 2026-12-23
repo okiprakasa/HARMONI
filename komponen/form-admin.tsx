@@ -42,7 +42,7 @@ export function FormLibur({ tahun }: { tahun: number }) {
 }
 
 /** Setiap simpan menambah versi baru lengkap dengan tanggal mulai berlaku dan dasar tertulisnya. */
-export function FormPengaturan({ kunci, hariIni, susun, children }: { kunci: "aturan_jam" | "kolom_tampil" | "masuk" | "lacak" | "berkas" | "notifikasi"; hariIni: string; susun?: string; children: ReactNode }) {
+export function FormPengaturan({ kunci, hariIni, susun, children }: { kunci: "aturan_jam" | "kolom_tampil" | "masuk" | "lacak" | "berkas" | "notifikasi" | "tiket"; hariIni: string; susun?: string; children: ReactNode }) {
   const router = useRouter();
   const kabar = useKabar();
   const { sibuk, galat, jalankan } = useKirim();
