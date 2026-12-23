@@ -55,11 +55,26 @@ export function NotifikasiHp({ kunci }: { kunci: string }) {
   );
 }
 export function Keluar() {
-  return <button type="button" className="tombol" onClick={async () => {
+  const kabar = useKabar();
+  const [sibuk, setSibuk] = useState(false);
+  const keluar = async (semua: boolean) => {
+    if (semua && !confirm("Keluar dari semua perangkat? Anda perlu masuk lagi di setiap perangkat, dan notifikasinya perlu diaktifkan ulang.")) return;
+    setSibuk(true);
     // Perangkat bersama tidak boleh tetap menerima notifikasi orang yang sudah keluar.
     const l = await navigator.serviceWorker?.getRegistration().then((r) => r?.pushManager?.getSubscription()).catch(() => null);
-    if (l) { await kirim("/api/push", { endpoint: l.endpoint }, "DELETE"); await l.unsubscribe().catch(() => {}); }
-    await kirim("/api/keluar", {});
+    if (l && !semua) await kirim("/api/push", { endpoint: l.endpoint }, "DELETE");
+    const j = await kirim(semua ? "/api/keluar/semua" : "/api/keluar", {});
+    if (!j.ok) { setSibuk(false); return kabar({ teks: j.galat }); }
+    await l?.unsubscribe().catch(() => {});
     location.assign("/");
-  }}>Keluar</button>;
+  };
+  return (
+    <div className="rapat">
+      <div className="baris">
+        <button type="button" className="tombol" disabled={sibuk} onClick={() => keluar(false)}>Keluar</button>
+        <button type="button" className="tombol polos" disabled={sibuk} onClick={() => keluar(true)}>Keluar dari semua perangkat</button>
+      </div>
+      <p className="redup kecil">Pakai pilihan kedua bila HP hilang atau Anda lupa keluar di komputer lain.</p>
+    </div>
+  );
 }

@@ -212,6 +212,25 @@ test("akun yang dinonaktifkan langsung kehilangan akses", async ({ context, page
   expect((await kirim(page.request, "/api/cari", { q: "" })).status()).toBe(401);
 });
 
+test("keluar dari semua perangkat mengakhiri sesi di perangkat lain", async ({ page, context, browser }) => {
+  // Akun sendiri, supaya sesi uji lain yang berjalan bersamaan tidak ikut berakhir.
+  const akun = `keluar${idBaru()}`;
+  await db.pengguna.create({ data: { nama: "Pegawai Uji Contoh", email: `${akun}@contoh.go.id`, peran: "kasubdit" } });
+  const p = await masuk(context, akun);
+  const lain = await browser.newContext({ baseURL: "http://localhost:3100" });
+  await masuk(lain, akun);
+  await db.langganan_push.create({ data: { pengguna_id: p.id, endpoint: `https://fcm.googleapis.com/uji-${idBaru()}`, p256dh: "x", auth: "x" } });
+  expect((await lain.request.get("/akun", { maxRedirects: 0 })).status()).toBe(200);
+  await page.goto("/akun");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Keluar dari semua perangkat" }).click();
+  await expect(page).toHaveURL("/");
+  expect((await lain.request.get("/akun", { maxRedirects: 0 })).status()).toBe(307);
+  expect(await db.langganan_push.count({ where: { pengguna_id: p.id } })).toBe(0);
+  expect(await db.log_audit.count({ where: { pelaku_id: p.id, tindakan: "Keluar dari semua perangkat" } })).toBeGreaterThan(0);
+  await lain.close();
+});
+
 test("pembatalan tercatat, tidak menghapus, dan ID bisa didaftarkan ulang", async ({ context, page }) => {
   await masuk(context, "tu");
   const a = await daftar(page.request);

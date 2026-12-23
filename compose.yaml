@@ -29,6 +29,8 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://harmoni:harmoni@db:5432/harmoni
+      # Untuk uji HP: APP_URL=https://alamat-sementara docker compose --profile lengkap up -d app
+      APP_URL: ${APP_URL:-http://localhost:3000}
       SMTP_HOST: mailpit
       CLAMAV_HOST: clamav
       FOLDER_BERKAS: /data/berkas

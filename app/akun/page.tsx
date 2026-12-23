@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Keluar, NotifikasiHp } from "@/komponen/akun";
 import { wajibPeran } from "@/lib/sesi";
 import { NAMA_PERAN } from "@/lib/status";
+import { version as versi } from "@/package.json";
 export const metadata: Metadata = { title: "Akun" };
 export default async function Akun() {
   const p = await wajibPeran();
@@ -12,7 +13,8 @@ export default async function Akun() {
       <section className="lembar"><h2>{p.nama}</h2><dl className="data"><dt>Email</dt><dd>{p.email}</dd><dt>Peran</dt><dd>{NAMA_PERAN[p.peran]}</dd>{p.seksi && <><dt>Seksi</dt><dd>{p.seksi}</dd></>}</dl></section>
       <NotifikasiHp kunci={process.env.VAPID_PUBLIC_KEY ?? ""} />
       <p><Link href="/faq">FAQ</Link>. <Link href="/panduan">Panduan pasang di HP</Link>.{["pelaksana", "kasi", "kasubdit"].includes(p.peran) && <> <Link href="/faq/kelola">Kelola FAQ</Link>.</>}</p>
-      <div><Keluar /></div>
+      <Keluar />
+      <p className="redup kecil">HARMONI versi {versi}</p>
     </div>
   );
 }
