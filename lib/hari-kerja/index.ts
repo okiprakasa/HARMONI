@@ -37,6 +37,12 @@ export function tambahHariKerja(acuan: Tanggal, n: number, libur: HariLibur): Ta
   return keTanggal(ms);
 }
 
+/** Tanggal itu sendiri bila hari kerja, atau hari kerja berikutnya. */
+export const hariKerjaMulai = (t: Tanggal, libur: HariLibur): Tanggal => tambahHariKerja(tambahHariKalender(t, -1), 1, libur);
+
+/** Hari Senin pada minggu yang memuat tanggal itu. */
+export const seninDari = (t: Tanggal): Tanggal => tambahHariKalender(t, -((new Date(keMs(t)).getUTCDay() + 6) % 7));
+
 /** Banyaknya hari kerja setelah `dari` sampai dengan `sampai`. */
 export function hitungHariKerja(dari: Tanggal, sampai: Tanggal, libur: HariLibur): number {
   let n = 0;

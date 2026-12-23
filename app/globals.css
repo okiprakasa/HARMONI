@@ -22,7 +22,8 @@ a { color: var(--biru); text-underline-offset: 3px; }
 /* Kerangka */
 .kepala { background: var(--navy); color: var(--putih); padding: 0 20px; min-height: 56px; display: flex; align-items: center; gap: 16px; }
 .merek { color: var(--putih); font-weight: 800; letter-spacing: 0.08em; text-decoration: none; font-size: 1.0625rem; padding: 12px 0; }
-.kepala .siapa { margin-left: auto; font-size: 0.875rem; text-align: right; line-height: 1.3; }
+.kepala .siapa { margin-left: auto; min-height: 44px; display: grid; align-content: center; color: inherit; text-decoration: none; font-size: 0.875rem; text-align: right; line-height: 1.3; }
+.kepala .siapa:hover { text-decoration: underline; text-underline-offset: 3px; }
 .kepala .siapa span { display: block; color: #c9d3e4; font-size: 0.8125rem; }
 .kepala :focus-visible { outline-color: var(--putih); }
 .pita { background: #f3ead6; color: #5d430b; font-size: 0.8125rem; padding: 6px 20px; border-bottom: 1px solid #e2d3b0; }
@@ -138,6 +139,12 @@ dl.data dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 details.tanya { border-bottom: 1px solid var(--garis); }
 details.tanya summary { cursor: pointer; padding: 12px 0; font-weight: 600; min-height: 44px; }
 details.tanya .jawab { padding: 0 0 16px 16px; display: grid; gap: 8px; }
+
+/* Tiket */
+.percakapan { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.percakapan > li { display: grid; gap: 8px; }
+.percakapan .jawaban { border-left: 3px solid var(--biru); }
+.percakapan .tulisan { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* Dialog dan pemberitahuan */
 dialog { border: 1px solid var(--garis-isian); border-radius: 8px; padding: 24px; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); color: inherit; overflow: auto; }

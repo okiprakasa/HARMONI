@@ -37,6 +37,7 @@ const skema = z.discriminatedUnion("kunci", [
   }),
   z.object({ ...umum, kunci: z.literal("lacak"), nilai: z.object({ jendela_menit: bulat("Jendela waktu", 1, 1440), per_ip: bulat("Batas per alamat IP", 3, 1000), per_id: bulat("Batas per ID", 3, 100) }) }),
   z.object({ ...umum, kunci: z.literal("berkas"), nilai: z.object({ maks_mb: bulat("Ukuran berkas", 1, 100) }) }),
+  z.object({ ...umum, kunci: z.literal("tiket"), nilai: z.object({ target_jawab_hari: bulat("Target jawaban", 1, 30) }) }),
   z.object({ ...umum, kunci: z.literal("notifikasi"), nilai: z.object({ push: z.boolean(), email: z.boolean(), tunda_detik: bulat("Jeda kirim", 0, 3600) }) }),
 ]);
 

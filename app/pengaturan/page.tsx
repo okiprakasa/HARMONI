@@ -13,7 +13,7 @@ export default async function Pengaturan() {
     ["/pengaturan/libur", "Hari libur", kosong.length ? `Tahun ${kosong.join(" dan ")} belum diisi` : "Tahun ini dan tahun depan sudah diisi"],
     ["/pengaturan/jam", "Jam layanan", acuan === "setelah_hasil_lab" ? "Acuan: setelah hasil lab" : "Acuan: sesuai bunyi PMK 194/PMK.04/2016"],
     ["/pengaturan/kolom", "Kolom yang tampil", "Untuk PTSP, importir, dan publik"],
-    ["/pengaturan/lainnya", "Masuk, notifikasi, dan berkas", "Domain email, saluran, batas percobaan, ukuran berkas"],
+    ["/pengaturan/lainnya", "Masuk, notifikasi, tiket, dan berkas", "Domain email, saluran, target jawaban, batas percobaan, ukuran berkas"],
     ["/pengaturan/audit", "Log audit", "Siapa mengubah apa dan kapan"],
   ] as const;
   return (

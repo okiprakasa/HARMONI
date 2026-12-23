@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batasAmbilContoh, batasData, hitungHariKerja, hitungJam, tambahHariKerja, type AturanJam, type MasukanJam } from "@/lib/hari-kerja";
+import { batasAmbilContoh, batasData, hariKerjaMulai, hitungHariKerja, hitungJam, seninDari, tambahHariKerja, type AturanJam, type MasukanJam } from "@/lib/hari-kerja";
 
 const libur = new Set(["2026-08-17", "2026-08-25"]);
 const aturan = (acuan_jam: AturanJam["acuan_jam"]): AturanJam => ({
@@ -73,5 +73,16 @@ describe("aturan lain", () => {
   it("acuan pada akhir pekan mulai dihitung hari kerja berikutnya", () => {
     expect(tambahHariKerja("2026-08-15", 1, libur)).toBe("2026-08-18");
     expect(hitungHariKerja("2026-08-15", "2026-08-18", libur)).toBe(1);
+  });
+});
+
+describe("piket dan jadwal mingguan", () => {
+  it("tiket pada hari libur dilayani petugas hari kerja berikutnya", () => {
+    expect(hariKerjaMulai("2026-08-14", libur)).toBe("2026-08-14");
+    expect(hariKerjaMulai("2026-08-15", libur)).toBe("2026-08-18");
+  });
+  it("minggu dimulai hari Senin", () => {
+    for (const t of ["2026-12-21", "2026-12-23", "2026-12-27"]) expect(seninDari(t)).toBe("2026-12-21");
+    expect(seninDari("2027-01-01")).toBe("2026-12-28");
   });
 });

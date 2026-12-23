@@ -12,7 +12,7 @@ export default async function Akun() {
       <h1>Akun</h1>
       <section className="lembar"><h2>{p.nama}</h2><dl className="data"><dt>Email</dt><dd>{p.email.split("@")[0]}<wbr />@{p.email.split("@")[1]}</dd><dt>Peran</dt><dd>{NAMA_PERAN[p.peran]}</dd>{p.seksi && <><dt>Seksi</dt><dd>{p.seksi}</dd></>}</dl></section>
       <NotifikasiHp kunci={process.env.VAPID_PUBLIC_KEY ?? ""} />
-      <p><Link href="/faq">FAQ</Link>. <Link href="/panduan">Panduan pasang di HP</Link>.{["pelaksana", "kasi", "kasubdit"].includes(p.peran) && <> <Link href="/faq/kelola">Kelola FAQ</Link>.</>}</p>
+      <p>{p.peran === "kasubdit" && <><Link href="/tiket">Tanya analis</Link>. </>}<Link href="/faq">FAQ</Link>. <Link href="/panduan">Panduan pasang di HP</Link>.{["pelaksana", "kasi", "kasubdit"].includes(p.peran) && <> <Link href="/faq/kelola">Kelola FAQ</Link>.</>}</p>
       <Keluar />
       <p className="redup kecil">HARMONI versi {versi}</p>
     </div>

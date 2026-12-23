@@ -1,13 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { berkasId, masuk } from "./bantu";
+import { berkasId, db, masuk } from "./bantu";
 
 const HALAMAN: [string | null, string[]][] = [
   [null, ["/", "/faq", "/panduan", "/masuk"]],
-  ["ptsp", ["/cari", "@90001234", "/akun"]],
+  ["ptsp", ["/cari", "@90001234", "/tiket", "/tiket/baru", "#Barang contoh", "/akun"]],
   ["tu", ["/permohonan/baru", "/impor", "@90001242"]],
-  ["pelaksana1", ["/berkas", "@90001240", "/faq/kelola"]],
-  ["kasi1", ["/berkas", "/dasbor"]],
+  ["pelaksana1", ["/berkas", "@90001240", "/faq/kelola", "/tiket", "#Barang contoh", "/tiket/piket"]],
+  ["kasi1", ["/berkas", "/dasbor", "/tiket", "#Perkembangan permohonan", "/tiket/piket"]],
+  ["kasubdit", ["/tiket", "#Barang contoh", "/akun"]],
   ["admin", ["/pengaturan", "/pengaturan/pengguna", "/pengaturan/libur", "/pengaturan/jam", "/pengaturan/kolom", "/pengaturan/lainnya", "/pengaturan/audit"]],
 ];
 for (const [akun, daftar] of HALAMAN) {
@@ -18,12 +19,13 @@ for (const [akun, daftar] of HALAMAN) {
     page.on("pageerror", (e) => galat.push(e.message));
     if (akun) await masuk(context, akun);
     for (const h of daftar) {
-      const alamat = h.startsWith("@") ? `/permohonan/${await berkasId(h.slice(1))}` : h;
+      const alamat = h.startsWith("@") ? `/permohonan/${await berkasId(h.slice(1))}` : h.startsWith("#") ? `/tiket/${(await db.tiket.findFirstOrThrow({ where: { topik: h.slice(1) }, orderBy: { nomor: "asc" } })).id}` : h;
       await page.goto(alamat);
       await expect(page.locator("h1").first()).toBeAttached();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${alamat} melebar`).toBeLessThanOrEqual(0);
       const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(axe.violations.map((v) => `${alamat}: ${v.id} ${v.nodes[0]?.html}`)).toEqual([]);
+      expect(await page.locator("[id]").evaluateAll((e) => e.map((x) => x.id).filter((x, i, d) => d.indexOf(x) !== i)), `${alamat} penanda ganda`).toEqual([]);
       expect(await page.locator(".tombol.utama:visible").count(), `${alamat} tombol utama`).toBeLessThanOrEqual(1);
       if (process.env.GAMBAR) await page.screenshot({ path: `${process.env.GAMBAR}/${test.info().project.name}-${akun ?? "publik"}-${h.replace(/\W+/g, "_")}.png`, fullPage: true });
       if (isMobile) {
