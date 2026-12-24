@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="Arsitektur sistem HARMONI">
+<defs><marker id="p" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L10 6L2 11" fill="none" stroke="#7F7F7F" stroke-width="2"/></marker></defs>
+<rect width="1280" height="720" fill="#fff"/>
+<text x="640" y="58" text-anchor="middle" font-size="32" font-weight="bold" fill="#333">Arsitektur sistem HARMONI</text>
+<rect x="60.0" y="382" width="1160" height="152" rx="20" fill="#F8EEDB" stroke="#8A5A1C"/>
+<text x="84" y="415" font-size="19" font-weight="bold" fill="#5C3510">Server sendiri (Docker), dokumen tidak keluar dari sini</text>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="196.0,167 196.0,205"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="492.0,167 492.0,205"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="788.0,167 788.0,205"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="1084.0,167 1084.0,205"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="196.0,205 1084.0,205"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="640.0,205 640.0,245" marker-end="url(#p)"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="332.0,281 430.0,281" stroke-dasharray="8 5" marker-end="url(#p)"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="948.0,281 850.0,281" marker-end="url(#p)"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="640.0,317 640.0,382" marker-start="url(#p)" marker-end="url(#p)"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="414.4,510 414.4,604" stroke-dasharray="8 5" marker-end="url(#p)"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="1091.2,510 1091.2,604" marker-end="url(#p)"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="1091.2,566 865.6,566"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="865.6,566 865.6,604" marker-end="url(#p)"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="865.6,566 640.0,566" stroke-dasharray="8 5"/>
+<polyline fill="none" stroke="#7F7F7F" stroke-width="2" points="640.0,566 640.0,604" stroke-dasharray="8 5" marker-end="url(#p)"/>
+<rect x="60.0" y="95" width="272" height="72" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="196.0" y="126.0" text-anchor="middle" font-size="20.0" font-weight="bold" fill="#333333">Pegawai Klasbar</text><text x="196.0" y="150.0" text-anchor="middle" font-size="15.3" fill="#5A5A5A">TU, analis, Kasi, pimpinan, admin</text>
+<rect x="356.0" y="95" width="272" height="72" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="492.0" y="126.0" text-anchor="middle" font-size="20.0" font-weight="bold" fill="#333333">Petugas PTSP</text><text x="492.0" y="150.0" text-anchor="middle" font-size="15.3" fill="#5A5A5A">Cari status, FAQ, tanya analis</text>
+<rect x="652.0" y="95" width="272" height="72" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="788.0" y="126.0" text-anchor="middle" font-size="20.0" font-weight="bold" fill="#333333">Importir</text><text x="788.0" y="150.0" text-anchor="middle" font-size="15.3" fill="#5A5A5A">Hanya permohonannya sendiri</text>
+<rect x="948.0" y="95" width="272" height="72" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="1084.0" y="126.0" text-anchor="middle" font-size="20.0" font-weight="bold" fill="#333333">Publik</text><text x="1084.0" y="150.0" text-anchor="middle" font-size="15.3" fill="#5A5A5A">Lacak dengan ID dan kode</text>
+<rect x="60.0" y="245" width="272" height="72" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="196.0" y="276.0" text-anchor="middle" font-size="20.0" font-weight="bold" fill="#333333">Nadine, Amoeba, CEISA</text><text x="196.0" y="300.0" text-anchor="middle" font-size="16.0" fill="#5A5A5A">Tetap resmi, isinya ditempel</text>
+<rect x="430.0" y="245" width="420" height="72" rx="10" fill="#E4F4ED" stroke="#2E7D62"/>
+<text x="640.0" y="276.0" text-anchor="middle" font-size="20.0" font-weight="bold" fill="#1D4D3A">Aplikasi HARMONI (PWA)</text><text x="640.0" y="300.0" text-anchor="middle" font-size="16.0" fill="#2E6F57">Lacak, hitung hari kerja, tiket, pustaka</text>
+<rect x="948.0" y="245" width="272" height="72" rx="10" fill="#F8EEDB" stroke="#8A5A1C"/>
+<text x="1084.0" y="276.0" text-anchor="middle" font-size="20.0" font-weight="bold" fill="#5C3510">GitHub</text><text x="1084.0" y="300.0" text-anchor="middle" font-size="16.0" fill="#7D4A12">Uji otomatis, lalu paket Docker</text>
+<rect x="84.0" y="434" width="209.6" height="76" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="188.8" y="467.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#333333">Cadangan harian</text><text x="188.8" y="491.0" text-anchor="middle" font-size="14.7" fill="#5A5A5A">Diska lain, ada uji pulih</text>
+<rect x="309.6" y="434" width="209.6" height="76" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="414.4" y="467.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#333333">Pembaca berkas</text><text x="414.4" y="491.0" text-anchor="middle" font-size="14.7" fill="#5A5A5A">PDF, Word, Excel, OCR lokal</text>
+<rect x="535.2" y="434" width="209.6" height="76" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="640.0" y="467.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#333333">Berkas</text><text x="640.0" y="491.0" text-anchor="middle" font-size="14.7" fill="#5A5A5A">Dipindai antivirus ClamAV</text>
+<rect x="760.8" y="434" width="209.6" height="76" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="865.6" y="467.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#333333">PostgreSQL</text><text x="865.6" y="491.0" text-anchor="middle" font-size="14.7" fill="#5A5A5A">Data dan log audit</text>
+<rect x="986.4" y="434" width="209.6" height="76" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="1091.2" y="467.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#333333">Antrean (pg-boss)</text><text x="1091.2" y="491.0" text-anchor="middle" font-size="14.7" fill="#5A5A5A">Kabar dan cek batas waktu</text>
+<rect x="309.6" y="604" width="209.6" height="72" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="414.4" y="635.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#333333">Ollama (AI lokal)</text><text x="414.4" y="659.0" text-anchor="middle" font-size="14.7" fill="#5A5A5A">Usulan tag, mati sejak awal</text>
+<rect x="535.2" y="604" width="209.6" height="72" rx="10" fill="#EFEFEF" stroke="#6B6B6B"/>
+<text x="640.0" y="635.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#333333">Telegram</text><text x="640.0" y="659.0" text-anchor="middle" font-size="14.7" fill="#5A5A5A">Kalimat umum, mati dulu</text>
+<rect x="760.8" y="604" width="209.6" height="72" rx="10" fill="#F8EEDB" stroke="#8A5A1C"/>
+<text x="865.6" y="635.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#5C3510">Notifikasi HP</text><text x="865.6" y="659.0" text-anchor="middle" font-size="14.7" fill="#7D4A12">Web Push, kalimat umum</text>
+<rect x="986.4" y="604" width="209.6" height="72" rx="10" fill="#F8EEDB" stroke="#8A5A1C"/>
+<text x="1091.2" y="635.0" text-anchor="middle" font-size="18.7" font-weight="bold" fill="#5C3510">Server email (SMTP)</text><text x="1091.2" y="659.0" text-anchor="middle" font-size="14.7" fill="#7D4A12">Kode masuk, kabar pemohon</text>
+<rect x="60.0" y="607" width="24" height="18" rx="4" fill="#F8EEDB" stroke="#8A5A1C"/>
+<text x="94" y="621" font-size="14.7" fill="#444">Perlu disiapkan, dijaga</text>
+<rect x="60.0" y="635" width="24" height="18" rx="4" fill="#E4F4ED" stroke="#2E7D62"/>
+<text x="94" y="649" font-size="14.7" fill="#444">Pusat sistem</text>
+<line x1="60" x2="84" y1="672" y2="672" stroke="#7F7F7F" stroke-width="2" stroke-dasharray="7 4"/>
+<text x="94" y="677" font-size="14.7" fill="#444">Tidak selalu dipakai</text>
+</svg>

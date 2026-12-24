@@ -4,6 +4,8 @@ Himpunan Arsip dan Monitoring Klasifikasi: pelacakan permohonan Penetapan Klasif
 
 Ini prototipe. Semua data di repositori ini fiktif. Jangan memasukkan data atau dokumen asli.
 
+Gambaran sistemnya ada di [docs/SISTEM.md](docs/SISTEM.md).
+
 ## Menjalankan di komputer sendiri
 
 Butuh Docker (di Mac: `brew install colima docker docker-compose docker-buildx`, lalu `colima start --memory 6`) dan Node.js 24 atau yang lebih baru.
@@ -34,6 +36,7 @@ npm run dev
 | `npm run build` lalu `npm run uji:e2e` | Uji alur di ukuran komputer, Android, dan iPhone. Setiap putaran membuat basis data `harmoni_uji_*` baru |
 | `npm run build` lalu `npm run uji:alur` | Uji yang sama, dibagi tiga bagian yang berjalan bersamaan sehingga lebih cepat |
 | `npm run tipe` | Pemeriksaan tipe |
+| `node scripts/kirim.mjs -m "Judul" -- berkas` | Menjalankan semua pemeriksaan, commit, push ke `main`, lalu menunggu hasil GitHub |
 
 Pembacaan arsip butuh `pdftotext`, `pdftoppm`, dan Tesseract (di Mac: `brew install poppler tesseract tesseract-lang`). Paket Docker sudah memuatnya.
 
