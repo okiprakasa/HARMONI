@@ -108,9 +108,11 @@ test("pelaksana menempel beberapa naskah sekaligus, lalu memindahkan banyak berk
   expect(await db.uji_lab.findMany({ where: { permohonan_id: { in: berkas } }, orderBy: { nomor_nd: "asc" }, select: { nomor_nd: true } })).toEqual([{ nomor_nd: `ND-1${tanda}/BC.99/2026` }, { nomor_nd: `ND-2${tanda}/BC.99/2026` }]);
 });
 
+/** Halaman yang baru tampil belum tentu sudah menerima. Tandanya: berkas yang melintas ditahan, tidak dibuka peramban. */
+const siapMenerima = (page: Page) => page.waitForFunction(() => { const d = new DataTransfer(); d.items.add(new File([], "contoh.pdf")); return !document.body.dispatchEvent(new DragEvent("dragover", { dataTransfer: d, bubbles: true, cancelable: true })); });
 /** Menempel tanpa mengeklik tombol apa pun, dan menjatuhkan berkas dari luar peramban. */
-const tempelDiLayar = (page: Page, teks: string) => page.evaluate((t) => { const d = new DataTransfer(); d.setData("text/plain", t); document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true })); }, teks);
-const seret = (page: Page, acara: "dragenter" | "drop", nama: string, isi: Buffer) => page.evaluate(([a, n, i]) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(i!), (c) => c.charCodeAt(0))], n!, { type: "application/pdf" })); document.body.dispatchEvent(new DragEvent(a!, { dataTransfer: d, bubbles: true, cancelable: true })); }, [acara, nama, isi.toString("base64")]);
+const tempelDiLayar = async (page: Page, teks: string) => { await siapMenerima(page); await page.evaluate((t) => { const d = new DataTransfer(); d.setData("text/plain", t); document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true })); }, teks); };
+const seret = async (page: Page, acara: "dragenter" | "drop", nama: string, isi: Buffer) => { await siapMenerima(page); await page.evaluate(([a, n, i]) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(i!), (c) => c.charCodeAt(0))], n!, { type: "application/pdf" })); document.body.dispatchEvent(new DragEvent(a!, { dataTransfer: d, bubbles: true, cancelable: true })); }, [acara, nama, isi.toString("base64")]); };
 const milikPelaksana = async (page: Page, isi: Record<string, unknown>) => {
   const pelaksana = await db.pengguna.findFirstOrThrow({ where: { email: "pelaksana3@contoh.go.id" } });
   return daftar(page.request, { tanggal_diterima: "2026-10-05", disposisi: { tanggal_disposisi: "2026-10-05", pelaksana_id: pelaksana.id, tanggal_pelaksana: "2026-10-06" }, ...isi });
