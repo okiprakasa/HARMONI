@@ -37,6 +37,27 @@ test("permintaan data yang terbuka ikut ditutup saat kajian disusun, dan pengemb
   await expect(page.getByText("Status tersimpan: Penyusunan kajian.")).toBeVisible();
 });
 
+test("penolakan dicatat langsung dari pemeriksaan awal, wajib beralasan, dan bisa diurungkan", async ({ page, context }) => {
+  const b = await dipegang(context, page.request), r = page.request, dialog = page.locator("dialog");
+  await lancar(r, b.id, [["terdaftar", "diterima_pelaksana", "2026-08-07"], ["diterima_pelaksana", "pemeriksaan_awal", "2026-08-10"]]);
+  await page.goto(`/permohonan/${b.id}`);
+  await page.getByRole("button", { name: "Catat penolakan" }).click();
+  await dialog.getByLabel("Nomor surat penolakan").fill("S-TOLAK-1/2026");
+  await dialog.getByLabel("Tanggal surat penolakan").fill("2026-08-14");
+  await dialog.getByRole("button", { name: "Simpan status" }).click();
+  await expect(dialog.getByText("Alasan penolakan belum diisi.")).toBeVisible();
+  await dialog.getByLabel("Alasan penolakan").fill("Contoh alasan penolakan.");
+  await dialog.getByRole("button", { name: "Simpan status" }).click();
+  await expect(page.getByText("Status tersimpan: Ditolak.")).toBeVisible();
+  expect(await db.permohonan.findUniqueOrThrow({ where: { id: b.id }, select: { status: true, nomor_tolak: true, alasan_tolak: true } })).toEqual({ status: "ditolak", nomor_tolak: "S-TOLAK-1/2026", alasan_tolak: "Contoh alasan penolakan." });
+  await page.getByRole("button", { name: "Urungkan", exact: true }).click();
+  await expect(page.getByText("Status kembali ke: Pemeriksaan awal.")).toBeVisible();
+  expect((await db.permohonan.findUniqueOrThrow({ where: { id: b.id } })).nomor_tolak).toBeNull();
+  // Selama uji lab berjalan, hasilnya dicatat lebih dulu.
+  await lancar(r, b.id, [["pemeriksaan_awal", "uji_lab", "2026-08-14", { nomor: "ND-TL/2026" }]]);
+  expect((await pindah(r, b.id, "uji_lab", "ditolak", "2026-08-15", { nomor: "S-TOLAK-2/2026", alasan: "Contoh" })).status()).toBe(422);
+});
+
 test("PKSI tidak bisa terbit selama hasil lab belum dicatat", async ({ page, context }) => {
   const b = await dipegang(context, page.request), r = page.request;
   await lancar(r, b.id, [["terdaftar", "diterima_pelaksana", "2026-08-07"], ["diterima_pelaksana", "pemeriksaan_awal", "2026-08-10"], ["pemeriksaan_awal", "penyusunan_kajian", "2026-08-21"], ["penyusunan_kajian", "reviu", "2026-08-24"], ["reviu", "persetujuan_direktur", "2026-08-25"]]);

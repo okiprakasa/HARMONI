@@ -27,7 +27,7 @@ Versi yang bisa disunting: [arsitektur.pptx](arsitektur.pptx).
 
 1. TU menempel naskah dari Nadine. Aplikasi mengisi formulirnya, TU memeriksa lalu menyimpan.
 2. Pemohon menerima kode verifikasi lewat email.
-3. Kasi membagikan berkas ke pelaksana, lalu pelaksana memindahkan statusnya sampai keputusan terbit atau ditolak. Uji lab dan permintaan data hanya muncul bila memang terjadi.
+3. Kasi membagikan berkas ke pelaksana, lalu pelaksana memindahkan statusnya sampai keputusan terbit atau ditolak. Uji lab dan permintaan data hanya muncul bila memang terjadi, dan penolakan bisa dicatat langsung selama penelitian.
 4. Aplikasi menghitung hari kerja dan mengingatkan pegawai saat batas mendekat.
 5. Hasilnya bisa menjadi lembar kajian di pustaka, lengkap dengan pos yang tidak dipilih dan alasannya.
 

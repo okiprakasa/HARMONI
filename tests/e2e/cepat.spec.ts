@@ -143,6 +143,23 @@ test("satu halaman Nadine ditempel tanpa mengeklik: yang cocok ringkas, yang lai
   expect((await riwayat(b.id)).at(-1)).toEqual(["permintaan_data", "2026-10-12"]);
 });
 
+test("naskah penolakan yang ditempel langsung bisa disimpan, hanya alasannya yang diisi sendiri", async ({ page, context }) => {
+  const t = idBaru().slice(-5);
+  await masuk(context, "tu");
+  const b = await milikPelaksana(page, { nama_barang: `Sirup Tolak ${t}`, perusahaan: `PT Tolak ${t}` });
+  await masuk(context, "pelaksana3");
+  await page.goto("/berkas");
+  await tempelDiLayar(page, [`S-5${t}/BC.99/2026`, "Biasa", "14 Okt", `Penolakan Permohonan PKSI a.n. PT Tolak ${t} -- Sirup Tolak ${t}`, "Direktorat Contoh", "ID: 90300004"].join("\n"));
+  const jendela = page.getByRole("dialog", { name: "Tempel dari Nadine" });
+  await expect(jendela.getByText("Isi alasan")).toBeVisible();
+  await expect(jendela.getByLabel("Nomor surat penolakan")).toHaveValue(`S-5${t}/BC.99/2026`);
+  await jendela.getByLabel("Alasan penolakan").fill("Contoh alasan penolakan.");
+  await expect(jendela.getByText("Lengkap")).toBeVisible();
+  await jendela.getByRole("button", { name: "Simpan 1 berkas" }).click();
+  await expect(page.getByText("1 berkas tersimpan dari Nadine.")).toBeVisible();
+  expect((await riwayat(b.id)).at(-1)).toEqual(["ditolak", "2026-10-14"]);
+});
+
 test("surat yang dijatuhkan ke daftar berkas dibaca, dicocokkan, dan ikut tersimpan", async ({ page, context }) => {
   const t = idBaru().slice(-5), nama = `surat-contoh-${t}.pdf`;
   const surat = pdf(["KEMENTERIAN CONTOH", `Nomor : S-6${t}/BC.99/2026`, "Tanggal : 13 Oktober 2026", `Hal : Permintaan Data Tambahan PKSI a.n. PT Jatuh ${t} - Teh Jatuh ${t}`, "Sehubungan dengan permohonan tanggal 1 Oktober 2026."]);

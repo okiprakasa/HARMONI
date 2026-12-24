@@ -33,16 +33,17 @@ export const SELESAI: Status[] = ["terbit", "ditolak"];
 export const sudahSelesai = (s: Status) => SELESAI.includes(s);
 
 // Pilihan pertama adalah langkah yang paling lazim dan tampil sebagai tombol utama.
+// Penolakan bisa dicatat langsung selama penelitian dan reviu, tanpa permintaan data atau persetujuan Direktur lebih dulu.
 const LANJUTAN: Record<Status, Status[]> = {
   terdaftar: ["dalam_disposisi", "diterima_pelaksana"],
   dalam_disposisi: ["diterima_pelaksana"],
-  diterima_pelaksana: ["pemeriksaan_awal", "penyusunan_kajian", "permintaan_data", "uji_lab"],
-  pemeriksaan_awal: ["penyusunan_kajian", "permintaan_data", "uji_lab"],
+  diterima_pelaksana: ["pemeriksaan_awal", "penyusunan_kajian", "permintaan_data", "uji_lab", "ditolak"],
+  pemeriksaan_awal: ["penyusunan_kajian", "permintaan_data", "uji_lab", "ditolak"],
   permintaan_data: ["pemeriksaan_awal", "reviu", "ditolak"],
   uji_lab: ["hasil_lab", "permintaan_data"],
-  hasil_lab: ["penyusunan_kajian", "permintaan_data", "uji_lab"],
-  penyusunan_kajian: ["reviu", "permintaan_data", "uji_lab"],
-  reviu: ["persetujuan_direktur", "penyusunan_kajian"],
+  hasil_lab: ["penyusunan_kajian", "permintaan_data", "uji_lab", "ditolak"],
+  penyusunan_kajian: ["reviu", "permintaan_data", "uji_lab", "ditolak"],
+  reviu: ["persetujuan_direktur", "penyusunan_kajian", "ditolak"],
   persetujuan_direktur: ["terbit", "ditolak", "penyusunan_kajian"],
   terbit: [],
   ditolak: [],
