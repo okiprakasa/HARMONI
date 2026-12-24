@@ -34,8 +34,6 @@ a { color: var(--biru); text-underline-offset: 3px; }
 .kembali { margin-left: -12px; }
 .garis-muat { position: fixed; inset: 0 0 auto; height: 3px; z-index: 30; background: var(--emas); transform-origin: left; animation: muat 3s var(--luwes) 0.12s both; }
 .kepala > :focus-visible, .kanan > :focus-visible { outline-color: var(--putih); }
-.pita { background: #f3ead6; color: #5d430b; font-size: 0.8125rem; padding: 6px 20px; border-bottom: 1px solid #e2d3b0; }
-.pita p { max-width: none; }
 .badan { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: calc(100dvh - 56px); }
 .menu { border-right: 1px solid var(--garis); background: var(--putih); padding: 16px 0; view-transition-name: menu; }
 .menu ul { list-style: none; margin: 0; padding: 0; position: sticky; top: 16px; }
@@ -437,8 +435,7 @@ html[data-arah="mundur"]::view-transition-new(.halaman) { animation-name: dari-k
   .badan { display: block; padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   main { padding: 20px 16px 40px; }
   body { overscroll-behavior-y: none; }
-  .kepala { position: sticky; top: 0; z-index: 6; min-height: calc(54px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0 16px; gap: 6px; } .pita { padding: 4px 16px; font-size: 0.75rem; }
-  .layar-lebar-saja { display: none; }
+  .kepala { position: sticky; top: 0; z-index: 6; min-height: calc(54px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0 16px; gap: 6px; }
   /* Namanya tetap dibacakan pembaca layar walau yang tampak hanya inisialnya. */
   .kepala .teks-siapa { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .kepala .siapa { min-width: 44px; justify-content: center; }
@@ -509,6 +506,6 @@ html[data-arah="mundur"]::view-transition-new(.halaman) { animation-name: dari-k
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 @media print {
-  .kepala, .menu, .pita, .kabar, .tombol, .jangan-cetak, .alur-3d, .kartu-mulai, .panel-isi, .garis-muat, .amplop-3d, .bilah-simpan, .laci-naskah, .map-3d { display: none !important; }
+  .kepala, .menu, .kabar, .tombol, .jangan-cetak, .alur-3d, .kartu-mulai, .panel-isi, .garis-muat, .amplop-3d, .bilah-simpan, .laci-naskah, .map-3d { display: none !important; }
   .badan { display: block; } main { padding: 0; } body { background: none; } .lembar { box-shadow: none; }
 }

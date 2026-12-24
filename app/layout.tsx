@@ -46,9 +46,6 @@ export default async function Tata({ children }: { children: ReactNode }) {
             {p && <Link className="siapa" href="/akun"><span className="teks-siapa">{p.nama}<span>{NAMA_PERAN[p.peran]}{p.seksi ? `, ${p.seksi}` : ""}</span></span><span className="inisial" aria-hidden="true">{inisial}</span></Link>}
           </div>
         </header>
-        {process.env.MODE_PROTOTIPE && (
-          <div className="pita"><p>Prototipe. Isi data fiktif saja.<span className="layar-lebar-saja"> Jangan memasukkan data atau dokumen asli.</span></p></div>
-        )}
         <GarisMuat />
         <PenyediaKabar>
           <div className="badan">
