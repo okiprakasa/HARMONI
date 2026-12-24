@@ -19,7 +19,7 @@ VAPID_KONTAK=mailto:harmoni@contoh.go.id
 CLAMAV_HOST=localhost
 CLAMAV_PORT=3310
 FOLDER_BERKAS=./penyimpanan
-# Pita peringatan "hanya data fiktif". Kosongkan hanya setelah aplikasi berada di server resmi.
+# Data contoh terisi dan pemeriksaan server resmi dilewati. Kosongkan setelah aplikasi berada di server resmi.
 MODE_PROTOTIPE=ya
 `;
 try {

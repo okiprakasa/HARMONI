@@ -8,9 +8,6 @@
 
 HARMONI melacak permohonan Penetapan Klasifikasi Sebelum Impor (PKSI) menurut PMK 194/PMK.04/2016, dan menyimpan pengetahuan klasifikasi barang supaya bisa dipelajari lagi. Aplikasinya dibuka lewat peramban dan bisa dipasang di HP Android dan iPhone.
 
-> [!IMPORTANT]
-> Ini prototipe, belum menjadi layanan resmi. Semua data di repositori dan gambar di bawah ini fiktif. Jangan memasukkan data atau dokumen asli.
-
 ## Tampilan
 
 | Dasbor pimpinan | Lembar kajian di pustaka |
