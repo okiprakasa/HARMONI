@@ -48,18 +48,36 @@ export function bacaPermohonan(teks: string): Record<string, string> {
   return o;
 }
 
-/** Nomor dan tanggal dari kepala surat dinas, ND, SHPIB, atau PKSI. */
-export function bacaSurat(teks: string): { nomor?: string; tanggal?: string; pos_tetap?: string } {
-  const awal = teks.slice(0, 4000), o: { nomor?: string; tanggal?: string; pos_tetap?: string } = {};
+export type IsiSurat = { nomor?: string; tanggal?: string; pos_tetap?: string; alasan?: string; hal?: string };
+/** Hal suratnya, supaya berkasnya bisa dicocokkan. PKSI dan SHPIB tidak punya baris hal, jadi disusun dari isinya. */
+function halSurat(teks: string): string | undefined {
+  if (/^\s*penetapan\s+klasifikasi\s+sebelum\s+impor\s*$/im.test(teks.slice(0, 1500)) && !/^\s*permohonan\s+penetapan/im.test(teks.slice(0, 1500))) {
+    const usaha = /nama\s+perusahaan\s*:?[^\n]*\n?[^\n]*?((?:PT|CV|UD|PD|Firma|Perum|Koperasi)\b\.?\s+[^\n\t]+?)(?=\s{2,}|\t|\n|$)/i.exec(teks)?.[1];
+    const barang = /identifikasi\s+barang\s*:?\s*([\s\S]{3,200}?)\s+(?:merupakan|adalah|berupa)\b/i.exec(teks)?.[1];
+    return rapi(`PKSI${usaha ? ` a.n. ${usaha}` : ""}${barang ? ` - ${barang}` : ""}`);
+  }
+  // Hal yang panjang bersambung ke baris berikutnya yang menjorok dan tidak berlabel.
+  const hal = /^[ \t]*(?:peri)?hal[ \t]*:[ \t]*([^\n]+(?:\n[ \t]{4,}[^\n:]+)*)/im.exec(teks.slice(0, 4000))?.[1];
+  if (hal) return rapi(hal).slice(0, 600);
+  return /sertifikat\s+hasil\s+pengujian|\bSHPIB\b/i.test(teks.slice(0, 1500)) ? "SHPIB" : undefined;
+}
+
+/** Nomor, tanggal, dan hal dari surat dinas, ND, SHPIB, atau PKSI. */
+export function bacaSurat(teks: string): IsiSurat {
+  const awal = teks.slice(0, 4000), o: IsiSurat = {};
   const m = /\bnomor\s*[:.]?\s*((?:[A-Z]{1,10}\s?[-–.]\s?)*[A-Z0-9]{1,12}(?:\s?[/-]\s?[A-Z0-9.]{1,20}){1,7})/i.exec(awal);
   if (m) o.nomor = m[1]!.replace(/\s*([/–-])\s*/g, "$1").trim().toUpperCase();
-  // Tanggal yang diberi label didahulukan. Tanpa label, diambil dari baris kepala surat.
-  const label = /\btanggal\s*[:.]?\s*([^\n]{6,40})/gi;
+  // Isi surat sering menyebut tanggal surat lain, misalnya tanggal permohonannya. Jadi yang dicari lebih dulu adalah baris berlabel di kepala surat,
+  // lalu "Jakarta, 12 Agustus 2026", lalu tanggal di baris nomornya. Tanggal lain hanya dipakai bila ketiganya tidak ada.
+  const calon = [/^[ \t]*tanggal\s*[:.]\s*([^\n]{6,40})/gim, /(?:^|\s{2,})[A-Z][a-z]+(?: [A-Z][a-z]+){0,2},\s*(\d{1,2}\s[^\n]{6,30})/gm, /^[ \t]*nomor\b([^\n]{6,200})/gim, /\btanggal\s*[:.]?\s*([^\n]{6,40})/gi];
   let t: string | null = null;
-  for (const x of awal.matchAll(label)) if ((t = cariTanggal(x[1]!))) break;
+  for (const [i, pola] of calon.entries()) { for (const x of (i === 1 ? teks.slice(0, 20_000) : awal).matchAll(pola)) if ((t = cariTanggal(x[1]!))) break; if (t) break; }
   t ??= cariTanggal(awal);
   if (t) o.tanggal = t;
-  const pos = /pos\s+tarif\D{0,40}(\d{4}\.\d{2}\.\d{2})/i.exec(teks)?.[1];
+  const pos = /pos\s+tarif\D{0,40}(\d{4}\.\d{2}\.\d{2})/i.exec(teks)?.[1], hal = halSurat(teks);
   if (pos) o.pos_tetap = pos;
+  const alasan = /\b(?:ditolak|menolak|tidak dapat (?:diproses|dipertimbangkan|ditindaklanjuti))\b[^.:;]{0,160}?\b(?:karena|dengan alasan|dengan pertimbangan|mengingat)\b\s*:?\s*([\s\S]{10,400}?)(?:\.\s|\n\s*\n|$)/i.exec(teks.slice(0, 8000))?.[1];
+  if (alasan) o.alasan = rapi(alasan);
+  if (hal) o.hal = hal;
   return o;
 }

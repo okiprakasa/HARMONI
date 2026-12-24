@@ -1,7 +1,8 @@
 "use client";
+import { Cap3D } from "./amplop-3d";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-type Isi = { teks: string; aksi?: { nama: string; kerjakan: () => void } };
+type Isi = { teks: string; cap?: boolean; aksi?: { nama: string; kerjakan: () => void } };
 const Konteks = createContext<(k: Isi) => void>(() => {});
 export const useKabar = () => useContext(Konteks);
 
@@ -18,7 +19,8 @@ export function PenyediaKabar({ children }: { children: ReactNode }) {
       {children}
       <div role="status" aria-live="polite">
         {isi && (
-          <div className="kabar">
+          <div className={isi.cap ? "kabar bercap" : "kabar"}>
+            {isi.cap && <Cap3D />}
             <span>{isi.teks}</span>
             {isi.aksi && <button type="button" onClick={() => { isi.aksi!.kerjakan(); setIsi(null); }}>{isi.aksi.nama}</button>}
             <button type="button" onClick={() => setIsi(null)}>Tutup</button>

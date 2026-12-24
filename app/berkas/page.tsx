@@ -14,7 +14,7 @@ import { pelaksanaSeksi } from "@/lib/layanan/seksi";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
 import { wajibPeran } from "@/lib/sesi";
 import { KEPUTUSAN } from "@/lib/status";
-import { hariIni } from "@/lib/waktu";
+import { hariIni, isi } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Berkas" };
 export default async function Berkas() {
@@ -34,13 +34,13 @@ export default async function Berkas() {
   ]);
   const daftar = berkas.map((b) => ({ b, h: hitungan(b, libur), l: langkahUntuk(p, b) })).sort((x, y) => kemendesakan(x.b, x.h) - kemendesakan(y.b, y.h));
   const kelompok = kasi ? [["Belum dibagikan", daftar.filter(({ b }) => !b.pelaksana_id)] as const, ["Sedang dikerjakan", daftar.filter(({ b }) => b.pelaksana_id)] as const] : [["", daftar] as const];
-  const butir = daftar.map(({ b, l }) => ({ id: b.id, nama: b.nama_barang, perusahaan: b.importir.nama, id_nadine: b.id_nadine, status: b.status, langkah: l, bisaDibagi: kasi }));
+  const butir = daftar.map(({ b, l }) => ({ id: b.id, nama: b.nama_barang, perusahaan: b.importir.nama, id_nadine: b.id_nadine, diterima: isi(b.tanggal_diterima), status: b.status, langkah: l, bisaDibagi: kasi }));
   return (
     <div className="tumpuk">
       <KartuMulai />
       <div className="rapat">
         <h1>{kasi ? "Berkas seksi" : "Berkas saya"}</h1>
-        <p className="redup">{daftar.length ? `${daftar.length} berkas belum selesai. Yang paling mendesak ada di atas.` : "Tidak ada berkas yang perlu ditindaklanjuti."}</p>
+        <p className="redup">{daftar.length ? `${daftar.length} berkas belum selesai. Yang paling mendesak ada di atas.` : "Tidak ada berkas yang perlu ditindaklanjuti."}{daftar.length > 0 && <span className="hanya-komputer"> Salinan Nadine bisa langsung ditempel dengan Ctrl+V, dan berkas surat bisa dijatuhkan di halaman ini.</span>}</p>
         {tiket + faq + ringkasan > 0 && <ul className="baris tautan">
           {tiket > 0 && <li><Link href="/tiket">{tiket} pertanyaan PTSP {kasi ? "lewat target" : "menunggu jawaban"}</Link></li>}
           {faq > 0 && <li><Link href="/faq/kelola">{faq} usulan FAQ menunggu persetujuan</Link></li>}

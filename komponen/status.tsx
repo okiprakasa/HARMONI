@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { bacaSurat } from "@/lib/pustaka/formulir";
-import { bacaNaskah } from "@/lib/pustaka/nadine";
+import { bacaNaskah, nomorUntuk } from "@/lib/pustaka/nadine";
 import { kembali, type Status } from "@/lib/status";
 import { Dialog } from "./dialog";
 import { BacaBerkas, isiFormulir, Tempel } from "./isi-otomatis";
@@ -20,7 +20,7 @@ export const NOMOR: Partial<Record<Status, string>> = {
   permintaan_data: "Nomor surat permintaan data", uji_lab: "Nomor ND uji lab", hasil_lab: "Nomor SHPIB", terbit: "Nomor PKSI", ditolak: "Nomor surat penolakan",
 };
 
-const DOKUMEN: Partial<Record<Status, string>> = { permintaan_data: "permintaan_data", uji_lab: "nd_uji_lab", hasil_lab: "shpib", terbit: "pksi", ditolak: "surat_penolakan" };
+export const DOKUMEN: Partial<Record<Status, string>> = { permintaan_data: "permintaan_data", uji_lab: "nd_uji_lab", hasil_lab: "shpib", terbit: "pksi", ditolak: "surat_penolakan" };
 
 /** Status tanpa data wajib tersimpan dengan satu ketukan. Sisanya membuka satu dialog pendek. */
 export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, untuk }: Props) {
@@ -42,7 +42,7 @@ export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, unt
   const tersimpan = (d: { status: Status; nama: string }) => {
     mulai(() => router.refresh());
     kabar({
-      teks: `Status tersimpan: ${d.nama}.`,
+      cap: true, teks: `Status tersimpan: ${d.nama}.`,
       aksi: {
         nama: "Urungkan",
         kerjakan: async () => {
@@ -93,9 +93,12 @@ export function PindahStatus({ id, status, langkah, hariIni, utama, ringkas, unt
           {NOMOR[pilihan.ke] && (
             <div className="baris isi-cepat">
               <Tempel nama="Tempel dari Nadine" bantu="Salin kartu naskahnya di Nadine, yang memuat nomor dan tanggalnya." terbaca={(t) => {
-                const n = bacaNaskah(t).find((x) => x.nomor), s = bacaSurat(t);
-                const banyak = isiFormulir(formulir.current!, { nomor: n?.nomor ?? s.nomor, tanggal: n?.tanggal ?? s.tanggal, pos_tetap: s.pos_tetap });
-                setKabarTempel(banyak ? `${banyak} isian terisi. Periksa yang bertanda kuning.` : "Nomor dan tanggal tidak ditemukan di teks itu.");
+                // Satu halaman Nadine memuat banyak kartu. Bila lebih dari satu yang sesuai langkah ini, tidak ditebak.
+                const semua = bacaNaskah(t, hariIni), cocok = semua.length > 1 ? semua.filter((x) => x.ke === pilihan.ke) : semua, n = cocok.length === 1 ? cocok[0] : undefined, s = semua.length > 1 ? {} : bacaSurat(t);
+                if (semua.length > 1 && !n) { setKabarTempel(cocok.length ? `Ada ${cocok.length} naskah untuk langkah ini. Salin satu kartu saja, atau tempel semuanya di halaman Berkas saya.` : "Tidak ada naskah untuk langkah ini di salinan itu."); return true; }
+                const nomor = nomorUntuk(pilihan.ke, n?.nomor ?? s.nomor ?? null), tanpaNomor = n?.nomor && !nomor;
+                const banyak = isiFormulir(formulir.current!, { nomor, tanggal: n?.tanggal ?? s.tanggal, pos_tetap: s.pos_tetap, alasan: pilihan.ke === "ditolak" ? s.alasan : null });
+                setKabarTempel(`${banyak ? `${banyak} isian terisi${semua.length > 1 ? ` dari "${n!.hal}"` : ""}. Periksa yang bertanda kuning.` : "Nomor dan tanggal tidak ditemukan di teks itu."}${tanpaNomor ? " Nomor PKSI ada di dalam keputusannya. Ketuk Isi dari berkas surat supaya terisi." : ""}`);
                 return banyak > 0;
               }} />
               <BacaBerkas nama="Isi dari berkas surat" untuk="surat" terbaca={(isi, b) => { setBerkas(b); return isiFormulir(formulir.current!, isi); }} />

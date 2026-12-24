@@ -25,7 +25,7 @@ HARMONI melacak permohonan Penetapan Klasifikasi Sebelum Impor (PKSI) menurut PM
 
 - **Pelacakan.** Pemohon memeriksa tahap permohonannya dengan ID Nadine dan kode verifikasi. Petugas PTSP mencarinya dari nama perusahaan, barang, atau nomor PKSI.
 - **Hitungan hari kerja.** Libur nasional dan cuti bersama tidak dihitung, dan pegawai diingatkan saat batas mendekat.
-- **Sedikit mengetik.** Naskah Nadine bisa ditempel, dan formulir bisa diisi dari berkasnya. Isian otomatis selalu diperiksa sebelum disimpan.
+- **Sedikit mengetik.** Satu halaman naskah Nadine bisa ditempel sekaligus, dan formulir atau surat yang dijatuhkan ke layar dibaca untuk mengisi datanya. Isian otomatis selalu diperiksa sebelum disimpan.
 - **Tanya analis.** Pertanyaan dari PTSP masuk ke analis yang piket, dan jawabannya bisa dijadikan FAQ.
 - **Akun importir.** Importir melihat permohonannya sendiri, mengunggah data yang diminta, dan mengunduh PKSI.
 - **Pustaka.** Kajian mencatat pos yang dipilih dan tidak dipilih beserta alasannya. Kajian serupa ditampilkan dengan alasan kemiripannya.

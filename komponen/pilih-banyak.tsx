@@ -10,7 +10,7 @@ import { kirim, useKirim, type GalatKirim } from "./kirim";
 import { NOMOR, TANGGAL, type Langkah } from "./status";
 import { TempelNaskah } from "./tempel-naskah";
 
-export type Butir = { id: string; nama: string; perusahaan: string; id_nadine: string; status: Status; langkah: Langkah[]; bisaDibagi: boolean };
+export type Butir = { id: string; nama: string; perusahaan: string; id_nadine: string; diterima: string; status: Status; langkah: Langkah[]; bisaDibagi: boolean };
 type Orang = { id: string; nama: string; aktif: number };
 type Hasil = { berhasil: string[]; gagal: { id: string; galat: string; kolom?: string }[] };
 const Konteks = createContext<{ aktif: boolean; pilih: Set<string>; ubah: (id: string) => void } | null>(null);
@@ -25,7 +25,7 @@ export function PilihBanyak({ butir, pelaksana, hariIni, children }: { butir: Bu
     <Konteks value={{ aktif, pilih, ubah }}>
       {butir.length > 0 && (
         <div className="baris alat-daftar">
-          {!aktif && <TempelNaskah butir={butir} hariIni={hariIni} />}
+          <TempelNaskah butir={butir} hariIni={hariIni} sembunyi={aktif} />
           {butir.length > 1 && <button type="button" className="tombol kecil-hp" aria-pressed={aktif} onClick={() => (aktif ? selesai() : setAktif(true))}><Ikon nama="pilih" ukuran={20} />{aktif ? "Selesai memilih" : "Pilih beberapa"}</button>}
           {aktif && <button type="button" className="tombol polos" onClick={() => setPilih(terpilih.length === butir.length ? new Set() : new Set(butir.map((b) => b.id)))}>{terpilih.length === butir.length ? "Kosongkan pilihan" : `Pilih semua (${butir.length})`}</button>}
         </div>
@@ -53,13 +53,16 @@ export function Centang({ id, nama }: { id: string; nama: string }) {
 /** Berkas yang gagal tetap terbuka beserta sebabnya. Yang sudah tersimpan keluar dari daftar, jadi tidak terkirim dua kali. */
 export function useBanyak(isi: Butir[], selesai: () => void) {
   const router = useRouter(), kabar = useKabar();
-  const k = useKirim(), [menunggu, perbarui] = useTransition();
+  const k = useKirim(), [melampirkan, setMelampirkan] = useState(false), [menunggu, perbarui] = useTransition();
   const [buka, setBuka] = useState<Butir[] | null>(null), [gagal, setGagal] = useState<Record<string, GalatKirim>>({});
-  const simpan = async (alamat: string, data: object, teks: (n: number) => string, urungkan?: Status) => {
+  const simpan = async (alamat: string, data: object, teks: (n: number) => string, urungkan?: Status, lampirkan?: (berhasil: string[]) => Promise<string | null>) => {
     const h = await k.jalankan<Hasil>(alamat, data);
     if (!h) return;
+    setMelampirkan(true);
+    const kurang = await lampirkan?.(h.berhasil);
+    setMelampirkan(false);
     if (h.berhasil.length) kabar({
-      teks: teks(h.berhasil.length),
+      cap: !kurang, teks: [teks(h.berhasil.length), kurang].filter(Boolean).join(" "),
       aksi: urungkan && { nama: "Urungkan", kerjakan: async () => {
         const j = await Promise.all(h.berhasil.map((id) => kirim(`/api/permohonan/${id}/urungkan`, { dari: urungkan })));
         const batal = j.filter((x) => x.ok).length;
@@ -75,7 +78,7 @@ export function useBanyak(isi: Butir[], selesai: () => void) {
       else { setBuka(null); selesai(); }
     });
   };
-  return { ...k, sibuk: k.sibuk || menunggu, buka, gagal, simpan, mulai: () => { k.setGalat(null); setGagal({}); setBuka(isi); }, tutup: () => setBuka(null) };
+  return { ...k, sibuk: k.sibuk || menunggu || melampirkan, buka, gagal, simpan, mulai: () => { k.setGalat(null); setGagal({}); setBuka(isi); }, tutup: () => setBuka(null) };
 }
 export const Sebab = ({ g }: { g?: GalatKirim }) => (g ? <span className="galat" role="alert">{g.galat}</span> : null);
 

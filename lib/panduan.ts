@@ -27,7 +27,7 @@ export const PANDUAN: Record<Peran | "publik", Langkah[]> = {
     { ikon: "tanya", judul: "Masih ada pertanyaan", teks: "Buka FAQ, atau hubungi petugas PTSP bila kode Anda hilang.", ke: "/faq" },
   ],
   tu: [
-    { ikon: "daftar", judul: "Daftarkan permohonan", teks: "Tempel dari Nadine atau pilih berkas permohonannya, dan isian terisi sendiri. Anda tinggal memeriksa.", ke: "/permohonan/baru" },
+    { ikon: "daftar", judul: "Daftarkan permohonan", teks: "Tempel dari Nadine atau pilih berkas permohonannya, dan isian terisi sendiri. Beberapa permohonan boleh ditempel sekaligus, lalu didaftarkan satu per satu.", ke: "/permohonan/baru" },
     { ikon: "surat", judul: "Catat disposisi", teks: "Salin tabel Tindak Lanjut Naskah Dinas di Nadine, lalu tempel. Tanggal, seksi, dan pelaksananya tercatat sekaligus. Di iPhone, ketuk juga tulisan kecil Tempel yang muncul.", ke: "/cari" },
     { ikon: "berkas", judul: "Catat hardcopy dan barang contoh", teks: "Tombolnya ada di rincian permohonan, bagian Data pokok dan Barang contoh." },
     { ikon: "importir", judul: "Periksa akun dan unggahan importir", teks: "Cocokkan nomor identitas, lalu setujui akunnya.", ke: "/importir" },
@@ -36,7 +36,8 @@ export const PANDUAN: Record<Peran | "publik", Langkah[]> = {
     { ikon: "berkas", judul: "Buka Berkas saya", teks: "Yang paling mendesak ada di atas. Lingkaran menunjukkan sisa hari kerja.", ke: "/berkas" },
     { ikon: "selesai", judul: "Ketuk langkah berikutnya", teks: "Tombol di setiap berkas sudah berisi langkah yang paling lazim. Salah ketuk bisa diurungkan." },
     { ikon: "pilih", judul: "Banyak berkas sekaligus", teks: "Ketuk Pilih beberapa, tandai berkasnya, lalu pindahkan statusnya bersama-sama." },
-    { ikon: "isi", judul: "Tidak perlu mengetik nomor surat", teks: "Salin kartu naskahnya di Nadine, lalu ketuk Tempel dari Nadine. Di iPhone, ketuk juga tulisan kecil Tempel yang muncul. Berkas suratnya juga bisa dibaca langsung." },
+    { ikon: "isi", judul: "Tidak perlu mengetik nomor surat", teks: "Blok satu halaman daftar di Nadine lalu salin. Di Berkas saya, tekan Ctrl+V (Mac: Cmd+V) atau ketuk Tempel dari Nadine. Yang bukan PKSI dilewati. Di iPhone, ketuk juga tulisan kecil Tempel yang muncul." },
+    { ikon: "surat", judul: "Jatuhkan berkas suratnya", teks: "Surat, ND, SHPIB, atau PKSI yang dijatuhkan ke Berkas saya dibaca, dicocokkan, dan ikut tersimpan. Nomor PKSI hanya tertulis di berkasnya, tidak di daftar Nadine." },
     { ikon: "lab", judul: "Barang diuji di lab", teks: "Catat uji lab saat ND dikirim. Hitungan berhenti, lalu berjalan lagi setelah hasil lab dicatat." },
     { ikon: "pustaka", judul: "Cari kajian serupa", teks: "Pustaka menyimpan kajian lama yang bisa dijadikan pembanding.", ke: "/pustaka" },
   ],
@@ -74,9 +75,9 @@ export const PANDUAN: Record<Peran | "publik", Langkah[]> = {
 /** Bantuan singkat per layar. Awalan yang paling panjang yang dipakai. */
 export const BANTUAN: [string, string, string[]][] = [
   ["/", "Melacak permohonan", ["Isi ID Nadine dan kode verifikasi dari email pendaftaran.", "Ketuk Lacak permohonan. Titik emas menandai posisi sekarang."]],
-  ["/berkas", "Daftar berkas", ["Berkas paling mendesak ada di atas.", "Lingkaran berisi sisa hari kerja. Sabtu, Minggu, hari libur, dan waktu di lab tidak dihitung.", "Tombol di setiap berkas adalah langkah berikutnya. Salah ketuk bisa diurungkan.", "Tempel dari Nadine mengisi nomor dan tanggal beberapa berkas sekaligus.", "Pilih beberapa memindahkan status banyak berkas bersama-sama."]],
+  ["/berkas", "Daftar berkas", ["Berkas paling mendesak ada di atas.", "Lingkaran berisi sisa hari kerja. Sabtu, Minggu, hari libur, dan waktu di lab tidak dihitung.", "Tombol di setiap berkas adalah langkah berikutnya. Salah ketuk bisa diurungkan.", "Tempel dari Nadine mengisi nomor dan tanggal beberapa berkas sekaligus. Yang bertanda Lengkap tinggal disimpan.", "Berkas surat bisa dijatuhkan di halaman ini, atau dipilih dari jendela Tempel dari Nadine.", "Pilih beberapa memindahkan status banyak berkas bersama-sama."]],
   ["/permohonan", "Rincian permohonan", ["Gambar di atas menunjukkan posisi berkas sekarang. Geser untuk memutarnya.", "Tombol biru adalah langkah berikutnya. Tombol lain dipakai bila ada uji lab atau permintaan data.", "Nomor surat salah ketik bisa diperbaiki dari garis jejak."]],
-  ["/permohonan/baru", "Mendaftarkan permohonan", ["Tempel dari Nadine, atau pilih berkas permohonannya, supaya isian terisi sendiri.", "Periksa isian yang ditandai kuning, lalu simpan.", "Hanya empat isian yang wajib. Sisanya boleh menyusul."]],
+  ["/permohonan/baru", "Mendaftarkan permohonan", ["Tempel dari Nadine, atau pilih berkas permohonannya, supaya isian terisi sendiri.", "Periksa isian yang ditandai kuning, lalu simpan.", "Hanya empat isian yang wajib. Yang belum diisi tertulis di bilah bawah, dan bisa diketuk."]],
   ["/cari", "Mencari", ["Ketik ID Nadine, perusahaan, barang, atau nomor PKSI.", "Hasil muncul saat Anda mengetik."]],
   ["/pustaka", "Pustaka", ["Cari kajian lama dari bahan, fungsi, atau pos tarif.", "Buka satu lembar untuk melihat kajian yang serupa dan alasannya."]],
   ["/dasbor", "Dasbor", ["Angka merah berarti lewat batas, kuning berarti mendekati batas.", "Ketuk nama barang untuk membuka berkasnya."]],

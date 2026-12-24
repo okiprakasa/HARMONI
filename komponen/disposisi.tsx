@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { bacaDisposisi, cocokNama, ringkasDisposisi } from "@/lib/pustaka/nadine";
 import { tglPanjang } from "@/lib/waktu";
 import { Dialog } from "./dialog";
@@ -8,6 +8,7 @@ import { Tempel } from "./isi-otomatis";
 import { Galat } from "./isian";
 import { useKabar } from "./kabar";
 import { useKirim } from "./kirim";
+import { useTangkap } from "./tangkap";
 
 export type Pelaksana = { id: string; nama: string; seksi: string | null };
 export type Disposisi = NonNullable<ReturnType<typeof ringkasDisposisi>> & { orang: Pelaksana | null };
@@ -37,9 +38,11 @@ export function RingkasDisposisi({ d }: { d: Disposisi }) {
 export function TempelDisposisi({ id, pelaksana }: { id: string; pelaksana: Pelaksana[] }) {
   const router = useRouter(), kabar = useKabar(), { sibuk, galat, setGalat, jalankan } = useKirim();
   const [buka, setBuka] = useState(false), [d, setD] = useState<Disposisi | null>(null), [salah, setSalah] = useState(false);
+  const tombol = useRef<HTMLButtonElement>(null);
+  useTangkap({ letak: () => tombol.current, tempel: (t) => { const h = susunDisposisi(t, pelaksana); if (h) { setD(h); setSalah(false); setGalat(null); setBuka(true); } return Boolean(h); } });
   return (
     <>
-      <button type="button" className="tombol" onClick={() => { setD(null); setSalah(false); setGalat(null); setBuka(true); }}>Tempel disposisi Nadine</button>
+      <button ref={tombol} type="button" className="tombol" onClick={() => { setD(null); setSalah(false); setGalat(null); setBuka(true); }}>Tempel disposisi Nadine</button>
       <Dialog buka={buka} tutup={() => setBuka(false)} judul="Tempel disposisi Nadine">
         <div className="tumpuk">
           <h2>Tempel disposisi Nadine</h2>
@@ -49,7 +52,7 @@ export function TempelDisposisi({ id, pelaksana }: { id: string; pelaksana: Pela
           {d && <RingkasDisposisi d={d} />}
           <Galat galat={galat} />
           <div className="baris">
-            {d && <button type="button" className="tombol utama" disabled={sibuk} onClick={async () => { if (await jalankan(`/api/permohonan/${id}/disposisi`, kirimanDisposisi(d))) { setBuka(false); kabar({ teks: d.orang && d.sampai ? `Disposisi tercatat sampai ke ${d.orang.nama}.` : "Disposisi tercatat." }); router.refresh(); } }}>{sibuk ? "Menyimpan" : "Simpan disposisi"}</button>}
+            {d && <button type="button" className="tombol utama" disabled={sibuk} onClick={async () => { if (await jalankan(`/api/permohonan/${id}/disposisi`, kirimanDisposisi(d))) { setBuka(false); kabar({ cap: true, teks: d.orang && d.sampai ? `Disposisi tercatat sampai ke ${d.orang.nama}.` : "Disposisi tercatat." }); router.refresh(); } }}>{sibuk ? "Menyimpan" : "Simpan disposisi"}</button>}
             <button type="button" className="tombol" onClick={() => setBuka(false)}>Tidak jadi</button>
           </div>
         </div>

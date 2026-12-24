@@ -108,6 +108,80 @@ test("pelaksana menempel beberapa naskah sekaligus, lalu memindahkan banyak berk
   expect(await db.uji_lab.findMany({ where: { permohonan_id: { in: berkas } }, orderBy: { nomor_nd: "asc" }, select: { nomor_nd: true } })).toEqual([{ nomor_nd: `ND-1${tanda}/BC.99/2026` }, { nomor_nd: `ND-2${tanda}/BC.99/2026` }]);
 });
 
+/** Menempel tanpa mengeklik tombol apa pun, dan menjatuhkan berkas dari luar peramban. */
+const tempelDiLayar = (page: Page, teks: string) => page.evaluate((t) => { const d = new DataTransfer(); d.setData("text/plain", t); document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true })); }, teks);
+const seret = (page: Page, acara: "dragenter" | "drop", nama: string, isi: Buffer) => page.evaluate(([a, n, i]) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(i!), (c) => c.charCodeAt(0))], n!, { type: "application/pdf" })); document.body.dispatchEvent(new DragEvent(a!, { dataTransfer: d, bubbles: true, cancelable: true })); }, [acara, nama, isi.toString("base64")]);
+const milikPelaksana = async (page: Page, isi: Record<string, unknown>) => {
+  const pelaksana = await db.pengguna.findFirstOrThrow({ where: { email: "pelaksana3@contoh.go.id" } });
+  return daftar(page.request, { tanggal_diterima: "2026-10-05", disposisi: { tanggal_disposisi: "2026-10-05", pelaksana_id: pelaksana.id, tanggal_pelaksana: "2026-10-06" }, ...isi });
+};
+
+test("satu halaman Nadine ditempel tanpa mengeklik: yang cocok ringkas, yang lain dilewati", async ({ page, context }) => {
+  const t = idBaru().slice(-5);
+  await masuk(context, "tu");
+  const b = await milikPelaksana(page, { nama_barang: `Kopi Halaman ${t}`, perusahaan: `PT Halaman ${t}` });
+  await masuk(context, "pelaksana3");
+  await page.goto("/berkas");
+  await tempelDiLayar(page, [
+    `S-7${t}/BC.99/2026`, "Biasa", "12 Okt", `Permintaan Data Tambahan PKSI a.n. PT Halaman ${t} -- Kopi Halaman ${t}`, "Direktorat Contoh", "ID: 90300001", "TagND:", "K1",
+    "UND-9/BC.99/2026", "Segera", "11 Okt", "Undangan Rapat Contoh", "Direktorat Contoh", "ID: 90300002",
+    "S-8/BC.99/2026", "Biasa", "10 Okt", "Penolakan Permohonan PKSI a.n. PT Lain Sekali", "Direktorat Contoh", "ID: 90300003",
+  ].join("\n"));
+  const jendela = page.getByRole("dialog", { name: "Tempel dari Nadine" });
+  await expect(jendela.getByRole("status").first()).toHaveText("1 naskah cocok dengan berkas Anda. Periksa, lalu simpan. 1 naskah lain dilewati.");
+  await expect(jendela.getByText("1 naskah PKSI belum cocok dengan berkas Anda")).toBeVisible();
+  // Yang lengkap tetap terlipat, dan isiannya terbuka dengan satu ketukan.
+  await expect(jendela.getByText("Lengkap")).toBeVisible();
+  await expect(jendela.getByLabel("Nomor surat permintaan data")).toBeHidden();
+  await jendela.getByText("Catat permintaan data").first().click();
+  await expect(jendela.getByLabel("Nomor surat permintaan data")).toHaveValue(`S-7${t}/BC.99/2026`);
+  await expect(jendela.getByLabel("Tanggal surat permintaan data")).toHaveValue("2026-10-12");
+  await jendela.getByRole("button", { name: "Simpan 1 berkas" }).click();
+  await expect(page.getByText("1 berkas tersimpan dari Nadine.")).toBeVisible();
+  expect((await riwayat(b.id)).at(-1)).toEqual(["permintaan_data", "2026-10-12"]);
+});
+
+test("surat yang dijatuhkan ke daftar berkas dibaca, dicocokkan, dan ikut tersimpan", async ({ page, context }) => {
+  const t = idBaru().slice(-5), nama = `surat-contoh-${t}.pdf`;
+  const surat = pdf(["KEMENTERIAN CONTOH", `Nomor : S-6${t}/BC.99/2026`, "Tanggal : 13 Oktober 2026", `Hal : Permintaan Data Tambahan PKSI a.n. PT Jatuh ${t} - Teh Jatuh ${t}`, "Sehubungan dengan permohonan tanggal 1 Oktober 2026."]);
+  await masuk(context, "tu");
+  const b = await milikPelaksana(page, { nama_barang: `Teh Jatuh ${t}`, perusahaan: `PT Jatuh ${t}` });
+  await masuk(context, "pelaksana3");
+  await page.goto("/berkas");
+  await seret(page, "dragenter", nama, surat);
+  await expect(page.getByText("Lepaskan di mana saja")).toBeVisible();
+  await seret(page, "drop", nama, surat);
+  await expect(page.getByText("Lepaskan di mana saja")).toHaveCount(0);
+  const jendela = page.getByRole("dialog", { name: "Tempel dari Nadine" });
+  await expect(jendela.getByText("Lengkap")).toBeVisible({ timeout: 40_000 });
+  await jendela.getByRole("button", { name: "Simpan 1 berkas" }).click();
+  await expect(page.getByText("1 berkas tersimpan dari Nadine.")).toBeVisible();
+  expect((await riwayat(b.id)).at(-1)).toEqual(["permintaan_data", "2026-10-13"]);
+  expect((await db.dokumen.findMany({ where: { permohonan_id: b.id } })).map((d) => [d.jenis, d.nama_berkas])).toEqual([["permintaan_data", nama]]);
+});
+
+test("beberapa permohonan dari satu tempelan didaftarkan satu per satu, dan sisa isian wajib terlihat", async ({ page, context }) => {
+  const id = [idBaru(), idBaru()], kepala = (i: number) => ["-", "Biasa", `${i + 8} Okt`, `PERMOHONAN PKSI PT ANTRE CONTOH ${i} -- LAMPU ${i}`, "Seksi Contoh I", `ID: ${id[i]}`].join("\n");
+  await masuk(context, "tu");
+  await page.goto("/permohonan/baru");
+  await page.getByRole("button", { name: "Perusahaan", exact: true }).click();
+  await expect(page.getByLabel("Nama perusahaan")).toBeFocused();
+  await page.getByLabel("Nama perusahaan").blur();
+  await tempelDiLayar(page, [0, 1].map(kepala).join("\n"));
+  await page.getByRole("button", { name: "PT ANTRE CONTOH 1" }).click();
+  await expect(page.getByLabel("ID Nadine permohonan")).toHaveValue(id[1]!);
+  await page.getByRole("button", { name: "PT ANTRE CONTOH 0" }).click();
+  await expect(page.getByLabel("Uraian barang")).toHaveValue("LAMPU 0");
+  await expect(page.getByLabel("Tanggal diterima")).toHaveValue("2026-10-08");
+  await expect(page.getByText("Isian wajib sudah lengkap")).toBeVisible();
+  await page.getByRole("button", { name: "Daftarkan permohonan", exact: true }).click();
+  await expect(page.locator('[data-uji="kode"]')).toBeVisible();
+  await page.getByRole("button", { name: "Daftarkan permohonan berikutnya (1 lagi)" }).click();
+  await expect(page.getByLabel("Nama perusahaan")).toHaveValue("");
+  await page.getByRole("button", { name: "PT ANTRE CONTOH 1" }).click();
+  await expect(page.getByLabel("ID Nadine permohonan")).toHaveValue(id[1]!);
+});
+
 test("satu berkas bermasalah tidak membatalkan yang lain, dan hak akses tetap diperiksa", async ({ page, context }) => {
   await masuk(context, "tu");
   const a = await daftar(page.request, { seksi: "Seksi Contoh I" }), b = await daftar(page.request, { seksi: "Seksi Contoh II" });
