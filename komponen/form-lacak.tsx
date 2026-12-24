@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import type { TampilLuar } from "@/lib/layanan/tampil";
+import { Alur3D } from "./alur-3d";
 import { GarisJejak } from "./garis-jejak";
 import { Galat, Isian } from "./isian";
 import { bacaForm, useKirim } from "./kirim";
@@ -31,6 +32,7 @@ export function FormLacak() {
       {hasil && (
         <section className="lembar">
           <h2 ref={judul} tabIndex={-1}>Permohonan {hasil.id_nadine}: {hasil.tahap}</h2>
+          {hasil.jejak.length > 0 && <Alur3D tahap={hasil.jejak.at(-1)!.tahap} pernah={hasil.jejak.map((j) => j.tahap)} />}
           <GarisJejak titik={hasil.jejak} />
           <RincianLuar d={hasil} />
         </section>

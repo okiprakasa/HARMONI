@@ -144,13 +144,15 @@ test("isian yang belum disimpan tidak hilang tanpa ditanya", async ({ page, cont
   await masuk(context, "pelaksana1");
   await page.goto("/pustaka/baru");
   await page.getByLabel("Nama barang").fill("Belum disimpan");
-  let tanya = 0;
-  page.on("dialog", (d) => { tanya++; void (tanya === 1 ? d.dismiss() : d.accept()); });
+  const tanya = page.getByRole("alertdialog", { name: "Isian ini belum disimpan" });
   await page.getByRole("button", { name: "Tidak jadi" }).click();
+  await tanya.getByRole("button", { name: "Lanjut mengisi" }).click();
+  await expect(tanya).toHaveCount(0);
   await expect(page.getByLabel("Nama barang")).toHaveValue("Belum disimpan");
   await page.getByRole("link", { name: "Berkas saya" }).click();
+  await expect(page).toHaveURL(/\/pustaka\/baru$/);
+  await tanya.getByRole("button", { name: "Buang isian" }).click();
   await expect(page).toHaveURL(/\/berkas$/);
-  expect(tanya).toBe(2);
 });
 
 test("yang cocok semua katanya tetap ditemukan di antara ratusan yang hanya cocok sebagian", async ({ page, context }) => {

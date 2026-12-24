@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KartuMulai } from "@/komponen/bantuan";
 import Link from "next/link";
 import { kalimatBatas, Tanda } from "@/komponen/tanda";
 import { dataDasbor } from "@/lib/layanan/dasbor";
@@ -11,6 +12,7 @@ export default async function Dasbor() {
   const d = await dataDasbor(p);
   return (
     <div className="tumpuk dasbor">
+      <KartuMulai />
       <div className="rapat">
         <h1>Dasbor{p.peran === "kasi" ? ` ${p.seksi}` : ""}</h1>
         <p>{d.aktif.length} berkas berjalan. <span className={d.lewat ? "tanda lewat" : ""}>{d.lewat} lewat batas</span>, <span className={d.mendekati ? "tanda mendekati" : ""}>{d.mendekati} mendekati batas</span>, {d.dataLewat} dengan batas data pemohon terlewat.</p>

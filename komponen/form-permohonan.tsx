@@ -1,19 +1,22 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bungkus, Galat, Isian, sifat } from "./isian";
 import { useJaga } from "./jaga";
 import { useKabar } from "./kabar";
 import { KartuKode } from "./kartu-kode";
-import { bacaForm, useKirim } from "./kirim";
+import { bacaNaskah, cocokSeksi } from "@/lib/pustaka/nadine";
+import { BANTU_DISPOSISI, kirimanDisposisi, RingkasDisposisi, susunDisposisi, type Disposisi, type Pelaksana } from "./disposisi";
+import { BacaBerkas, isiFormulir, PanelIsi, Tempel } from "./isi-otomatis";
+import { bacaForm, kirim, useKirim } from "./kirim";
 
 export type AwalPermohonan = Record<string, string | null | undefined>;
-type Hasil = { id: string; id_nadine: string; kode: string | null; terkirim?: boolean; asalBelumAda?: boolean };
+type Hasil = { id: string; id_nadine: string; kode: string | null; terkirim?: boolean; asalBelumAda?: boolean; pesan?: string };
 const PERUSAHAAN = ["nomor_surat", "tanggal_surat", "tanggal_diterima", "tanggal_lengkap", "seksi", "perusahaan", "alamat", "telepon", "email", "npwp", "nomor_identitas"];
 
 /** Urutan isian mengikuti Lampiran huruf A PMK 194/PMK.04/2016. */
-export function FormPermohonan({ id, awal: bawaan = {}, centang = {}, hariIni, seksi, adaNpwp, seksiTerkunci }: { id?: string; awal?: AwalPermohonan; centang?: Record<string, boolean>; hariIni: string; seksi: string[]; adaNpwp?: boolean; seksiTerkunci?: string | null }) {
+export function FormPermohonan({ id, awal: bawaan = {}, centang = {}, hariIni, seksi, adaNpwp, seksiTerkunci, pelaksana = [] }: { id?: string; awal?: AwalPermohonan; centang?: Record<string, boolean>; hariIni: string; seksi: string[]; adaNpwp?: boolean; seksiTerkunci?: string | null; pelaksana?: Pelaksana[] }) {
   const router = useRouter();
   const kabar = useKabar();
   const { sibuk, galat, jalankan } = useKirim(), jaga = useJaga();
@@ -21,12 +24,26 @@ export function FormPermohonan({ id, awal: bawaan = {}, centang = {}, hariIni, s
   const [jenis, setJenis] = useState(awal.jenis ?? "baru");
   const [contoh, setContoh] = useState(centang.ada_contoh ?? false);
   const [hasil, setHasil] = useState<Hasil | null>(null);
-  const berikutnya = (a: AwalPermohonan) => { setAwal(a); setJenis("baru"); setContoh(false); setHasil(null); scrollTo(0, 0); };
+  const formulir = useRef<HTMLFormElement>(null);
+  const [disposisi, setDisposisi] = useState<Disposisi | null>(null), [ikutDisposisi, setIkutDisposisi] = useState(true);
+  const [berkas, setBerkas] = useState<File | null>(null), [ikutBerkas, setIkutBerkas] = useState(true), [kabarTempel, setKabarTempel] = useState<string | null>(null);
+  const tempel = (teks: string) => {
+    const d = susunDisposisi(teks, pelaksana), n = bacaNaskah(teks)[0];
+    if (d) { setDisposisi(d); setIkutDisposisi(true); }
+    const banyak = isiFormulir(formulir.current!, {
+      id_nadine: n?.id_nadine, nomor_surat: n?.nomor, perusahaan: n?.perusahaan, nama_barang: n?.barang,
+      tanggal_diterima: d?.diterima ?? n?.tanggal, seksi: d?.orang?.seksi ?? cocokSeksi(d?.seksi ?? null, seksi),
+    });
+    setKabarTempel(banyak || d ? `${banyak} isian terisi dari Nadine. Periksa yang bertanda kuning.` : "Tidak ada yang dikenali di teks itu. Salin kartu naskahnya atau tabel tindak lanjutnya, lalu tempel lagi.");
+    return banyak > 0 || Boolean(d);
+  };
+  const berikutnya = (a: AwalPermohonan) => { setAwal(a); setJenis("baru"); setContoh(false); setHasil(null); setDisposisi(null); setBerkas(null); setKabarTempel(null); scrollTo(0, 0); };
   if (hasil?.kode)
     return (
       <div className="tumpuk">
         <div className="lembar"><KartuKode id_nadine={hasil.id_nadine} kode={hasil.kode} terkirim={hasil.terkirim} /></div>
         {hasil.asalBelumAda && <p className="peringatan">PKSI yang ditinjau belum tercatat di HARMONI. Nomornya disimpan, dan tertaut sendiri setelah PKSI itu didaftarkan.</p>}
+        {hasil.pesan && <p className="peringatan">{hasil.pesan}</p>}
         <div className="baris jangan-cetak"><Link className="tombol utama" href={`/permohonan/${hasil.id}`}>Buka permohonan</Link>{!id && <><button type="button" className="tombol" onClick={() => berikutnya(awal)}>Daftarkan barang lain dari perusahaan ini</button><button type="button" className="tombol polos" onClick={() => berikutnya(bawaan)}>Daftarkan permohonan lain</button></>}</div>
       </div>
     );
@@ -34,13 +51,19 @@ export function FormPermohonan({ id, awal: bawaan = {}, centang = {}, hariIni, s
   const cek = (nama: string, label: string) => <label className="pilih"><input type="checkbox" name={nama} defaultChecked={centang[nama]} />{label}</label>;
   return (
     <form
-      className="tumpuk" noValidate onInput={jaga.tandai}
+      ref={formulir} className="tumpuk" noValidate onInput={jaga.tandai}
       onSubmit={async (e) => {
         e.preventDefault();
         const f = e.currentTarget;
         const d = bacaForm(f);
-        const h = await jalankan<Hasil>(id ? `/api/permohonan/${id}` : "/api/permohonan", d, id ? "PUT" : "POST");
+        const h = await jalankan<Hasil>(id ? `/api/permohonan/${id}` : "/api/permohonan", { ...d, ...(disposisi && ikutDisposisi && { disposisi: kirimanDisposisi(disposisi) }) }, id ? "PUT" : "POST");
         if (!h) return;
+        if (berkas && ikutBerkas && !id) {
+          const isi = new FormData();
+          isi.set("jenis", "permohonan"); isi.set("berkas", berkas);
+          const j = await kirim(`/api/permohonan/${h.id}/dokumen`, isi);
+          if (!j.ok) h.pesan = `Permohonan sudah terdaftar, tetapi berkasnya belum tersimpan. ${j.galat} Unggah lagi dari halaman permohonan.`;
+        }
         jaga.lepas();
         if (h.kode) {
           setAwal(Object.fromEntries(PERUSAHAAN.map((n) => [n, String(d[n] ?? "")])));
@@ -48,6 +71,21 @@ export function FormPermohonan({ id, awal: bawaan = {}, centang = {}, hariIni, s
         else { kabar({ teks: "Perbaikan tersimpan." }); router.push(`/permohonan/${id}`); router.refresh(); }
       }}
     >
+      {!id && (
+        <PanelIsi judul="Isi tanpa mengetik" ket="Salin dari Nadine, atau pilih berkas permohonannya. Anda tinggal memeriksa.">
+          <Tempel nama="Tempel dari Nadine" terbaca={tempel} bantu={`Salin kartu naskah permohonannya. ${BANTU_DISPOSISI}`} />
+          <BacaBerkas nama="Isi dari berkas permohonan" untuk="permohonan" terbaca={(isi, b) => { setBerkas(b); setIkutBerkas(true); return isiFormulir(formulir.current!, isi); }} />
+          {kabarTempel && <span className="kecil penuh-baris" role="status">{kabarTempel}</span>}
+        </PanelIsi>
+      )}
+      {disposisi && (
+        <section className="lembar rapat" aria-label="Disposisi dari Nadine">
+          <h2>Disposisi dari Nadine</h2>
+          <RingkasDisposisi d={disposisi} />
+          <label className="pilih"><input type="checkbox" checked={ikutDisposisi} onChange={(e) => setIkutDisposisi(e.target.checked)} />{disposisi.orang && disposisi.sampai ? `Catat juga disposisinya sampai ke ${disposisi.orang.nama}` : "Catat juga disposisinya"}</label>
+        </section>
+      )}
+      {berkas && <label className="pilih"><input type="checkbox" checked={ikutBerkas} onChange={(e) => setIkutBerkas(e.target.checked)} />Simpan {berkas.name} sebagai dokumen permohonan</label>}
       <p className="redup">Empat isian bertanda wajib harus diisi. Sisanya boleh menyusul.</p>
       {id && <input type="hidden" name="seksi_semula" value={bawaan.seksi ?? ""} />}
       <fieldset className="lembar">

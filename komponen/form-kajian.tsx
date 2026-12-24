@@ -64,7 +64,7 @@ export function FormKajian({ awal, hariIni }: { awal: AwalKajian; hariIni: strin
       </fieldset>
       <label className="pilih"><input type="checkbox" name="diperiksa" defaultChecked={a.diperiksa} />Isinya sudah dicocokkan dengan berkas aslinya</label>
       <Galat galat={galat} />
-      <div className="baris"><button className="tombol utama" disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan lembar kajian"}</button><button type="button" className="tombol" onClick={() => { if (jaga.boleh()) { jaga.lepas(); router.back(); } }}>Tidak jadi</button></div>
+      <div className="baris"><button className="tombol utama" disabled={sibuk}>{sibuk ? "Menyimpan" : "Simpan lembar kajian"}</button><button type="button" className="tombol" onClick={async () => { if (await jaga.boleh()) { jaga.lepas(); router.back(); } }}>Tidak jadi</button></div>
     </form>
   );
 }

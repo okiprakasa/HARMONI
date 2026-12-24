@@ -67,7 +67,7 @@ export function NotifikasiHp({ kunci }: { kunci: string }) {
       <h2>Notifikasi di perangkat ini</h2>
       {k === "memeriksa" && <p className="redup">Memeriksa.</p>}
       {k === "tidak_bisa" && <p>Peramban ini tidak mendukung notifikasi, atau alamatnya belum aman (HTTPS). Hubungi admin.</p>}
-      {k === "ios" && <p>Di iPhone, notifikasi membutuhkan iOS 16.4 ke atas dan HARMONI harus ditambahkan ke Layar Utama. <Link href="/panduan">Lihat caranya</Link>.</p>}
+      {k === "ios" && <p>Di iPhone, notifikasi membutuhkan iOS 16.4 ke atas dan HARMONI harus ditambahkan ke Layar Utama. <Link href="/panduan#pasang">Lihat caranya</Link>.</p>}
       {k === "ditolak" && <p>Notifikasi diblokir di pengaturan peramban. Izinkan untuk situs ini, lalu muat ulang halaman.</p>}
       {k === "mati" && <><p>Anda akan diberi tahu saat ada berkas baru, status berubah, atau batas waktu mendekat. Isinya hanya kalimat umum.</p><div><button className="tombol utama" type="button" disabled={sibuk} onClick={nyalakan}>{sibuk ? "Mengaktifkan" : "Aktifkan notifikasi"}</button></div>
         {sebab && <div className="peringatan rapat" data-uji="sebab">

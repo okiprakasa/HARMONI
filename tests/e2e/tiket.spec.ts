@@ -129,10 +129,10 @@ test.describe.serial("tanya analis", () => {
 
   test("tiket hari Sabtu masuk ke petugas hari Senin", async () => {
     const [ptsp, p1] = [await orang("ptsp"), await orang("pelaksana1")];
-    await db.piket.upsert({ where: { tanggal: keDate("2027-03-08") }, create: { tanggal: keDate("2027-03-08"), pengguna_id: p1.id }, update: { pengguna_id: p1.id } });
-    const { id } = await transaksi((k) => buatTiket(k, { topik: "Uji Sabtu", pertanyaan: "Uji", id_nadine: null }, ptsp, "2027-03-06"));
+    await db.piket.upsert({ where: { tanggal: keDate("2027-04-05") }, create: { tanggal: keDate("2027-04-05"), pengguna_id: p1.id }, update: { pengguna_id: p1.id } });
+    const { id } = await transaksi((k) => buatTiket(k, { topik: "Uji Sabtu", pertanyaan: "Uji", id_nadine: null }, ptsp, "2027-04-03"));
     const t = await tiket(id);
-    expect([t.petugas_id, isi(t.batas)]).toEqual([p1.id, "2027-03-08"]);
+    expect([t.petugas_id, isi(t.batas)]).toEqual([p1.id, "2027-04-05"]);
   });
 });
 

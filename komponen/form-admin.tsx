@@ -26,6 +26,23 @@ export function FormPengguna({ awal, peran, seksi }: { awal?: Pg; peran: [string
   );
 }
 
+/** Menempel dari Excel atau daftar alamat email. Semua baris tersimpan bersama, atau tidak satu pun. */
+export function FormBanyakPengguna({ peran, seksi }: { peran: [string, string][]; seksi: string[] }) {
+  return (
+    <FormDialog
+      alamat="/api/pengguna/banyak" tombol="Tempel banyak pegawai" judul="Tempel banyak pegawai" simpan="Simpan semua pegawai" berhasil="Semua pegawai tersimpan."
+      anak={(g) => (
+        <>
+          <Bungkus nama="daftar" label="Nama dan email" galat={g} bantu="Satu orang per baris. Boleh disalin langsung dari Excel, dengan seksi di kolom ketiga."><textarea {...sifat("daftar", g, true)} rows={7} placeholder={"Analis Contoh Empat, analis4@contoh.go.id\nAnalis Contoh Lima, analis5@contoh.go.id"} /></Bungkus>
+          <Bungkus nama="peran" label="Peran untuk semua baris"><select {...sifat("peran")} defaultValue="pelaksana">{peran.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Bungkus>
+          <Isian nama="seksi" label="Seksi" list="daftar-seksi" galat={g} bantu="Dipakai untuk baris yang tidak menyebut seksi. Wajib untuk Pelaksana dan Kasi." />
+          <datalist id="daftar-seksi">{seksi.map((s) => <option key={s} value={s} />)}</datalist>
+        </>
+      )}
+    />
+  );
+}
+
 export function FormLibur() {
   return (
     <FormDialog

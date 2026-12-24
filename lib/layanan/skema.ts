@@ -16,6 +16,10 @@ export const tanggalOpsional = (nama: string) =>
 export const posTarif = z
   .string({ error: "Pos tarif belum diisi." }).transform(digitPos).refine((s) => s.length === 8, "Pos tarif harus 8 digit.");
 
+/** Disposisi yang disalin dari Nadine. Pelaksananya boleh kosong bila berkas baru sampai di seksi. */
+export const skemaDisposisi = z.object({ tanggal_disposisi: tanggal("Tanggal disposisi"), pelaksana_id: z.uuid("Pelaksana tidak dikenali.").nullish(), tanggal_pelaksana: tanggalOpsional("Tanggal sampai di pelaksana") });
+export type IsianDisposisi = z.output<typeof skemaDisposisi>;
+
 export const skemaPermohonan = z
   .object({
     id_nadine: z.string({ error: "ID Nadine belum diisi." }).trim().regex(/^\d{4,20}$/, "ID Nadine harus berupa angka, 4 sampai 20 digit."),
@@ -43,6 +47,7 @@ export const skemaPermohonan = z
     tanggal_lengkap: tanggalOpsional("Tanggal lengkap"),
     seksi: opsional(100),
     seksi_semula: z.string().max(100).optional(),
+    disposisi: skemaDisposisi.nullish(),
   })
   .superRefine((d, c) => {
     if (d.jenis === "peninjauan" && !d.nomor_pksi_asal)
