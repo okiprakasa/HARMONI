@@ -80,6 +80,30 @@ Pembacaan arsip butuh `pdftotext`, `pdftoppm`, dan Tesseract. Di Mac: `brew inst
 
 Setiap perubahan di GitHub menjalankan uji unit, uji alur, `npm audit`, CodeQL, pemindaian rahasia, dan Trivy. Cabang `main` yang lulus menghasilkan paket di GitHub Container Registry.
 
+## Memindahkan ke komputer lain
+
+Komputer baru butuh Git, Docker, dan Node.js seperti di atas.
+
+1. Di komputer lama, lepas alamatnya lalu buat paket pindahan. Paketnya tersimpan di folder `Pindahan-HARMONI` di folder pengguna.
+
+   ```bash
+   node scripts/pindah.mjs lepas
+   node scripts/pindah.mjs kemas
+   ```
+
+2. Salin folder itu ke folder pengguna di komputer baru dengan AirDrop atau flashdisk. Isinya kunci, jadi jangan dikirim lewat chat atau email.
+3. Di komputer baru, pasang lalu sambungkan alamatnya.
+
+   ```bash
+   git clone https://github.com/okiprakasa/HARMONI.git
+   cd HARMONI
+   npm ci
+   node scripts/pindah.mjs pasang
+   node scripts/pindah.mjs sambung
+   ```
+
+4. Setelah semuanya berjalan, hapus folder `Pindahan-HARMONI` di kedua komputer. Alamatnya hanya boleh tersambung dari satu komputer, supaya data tidak terbagi dua.
+
 ## Memasang di server
 
 Server resmi memakai susunan yang berbeda dari prototipe. Langkah lengkapnya, termasuk HTTPS, cadangan, uji pulih, dan pembaruan, ada di [server/PANDUAN.md](server/PANDUAN.md).
