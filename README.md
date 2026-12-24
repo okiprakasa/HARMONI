@@ -1,26 +1,66 @@
-# HARMONI
+<p align="center"><img src="public/ikon/192.png" width="88" alt="Ikon HARMONI"></p>
+<h1 align="center">HARMONI</h1>
+<p align="center">Himpunan Arsip dan Monitoring Klasifikasi</p>
+<p align="center">
+  <a href="https://github.com/okiprakasa/HARMONI/actions/workflows/ci.yml"><img src="https://github.com/okiprakasa/HARMONI/actions/workflows/ci.yml/badge.svg?branch=main" alt="Hasil uji dan paket"></a>
+  <a href="https://github.com/okiprakasa/HARMONI/actions/workflows/keamanan.yml"><img src="https://github.com/okiprakasa/HARMONI/actions/workflows/keamanan.yml/badge.svg?branch=main" alt="Hasil pemeriksaan keamanan"></a>
+</p>
 
-Himpunan Arsip dan Monitoring Klasifikasi: pelacakan permohonan Penetapan Klasifikasi Sebelum Impor (PKSI) menurut PMK 194/PMK.04/2016.
+HARMONI melacak permohonan Penetapan Klasifikasi Sebelum Impor (PKSI) menurut PMK 194/PMK.04/2016, dan menyimpan pengetahuan klasifikasi barang supaya bisa dipelajari lagi. Aplikasinya dibuka lewat peramban dan bisa dipasang di HP Android dan iPhone.
 
-Ini prototipe. Semua data di repositori ini fiktif. Jangan memasukkan data atau dokumen asli.
+> [!IMPORTANT]
+> Ini prototipe, belum menjadi layanan resmi. Semua data di repositori dan gambar di bawah ini fiktif. Jangan memasukkan data atau dokumen asli.
 
-Gambaran sistemnya ada di [docs/SISTEM.md](docs/SISTEM.md).
+## Tampilan
 
-## Menjalankan di komputer sendiri
+| Dasbor pimpinan | Lembar kajian di pustaka |
+|---|---|
+| ![Dasbor berisi jumlah berkas per tahap dan beban per pelaksana](docs/gambar/dasbor.webp) | ![Lembar kajian berisi pos yang dipilih dan tidak dipilih, beserta kajian serupa](docs/gambar/pustaka.webp) |
 
-Butuh Docker (di Mac: `brew install colima docker docker-compose docker-buildx`, lalu `colima start --memory 6`) dan Node.js 24 atau yang lebih baru.
+| Lacak permohonan | Berkas pelaksana | Posisi satu berkas |
+|---|---|---|
+| <img src="docs/gambar/hp-lacak.webp" width="250" alt="Halaman lacak di HP dengan isian ID Nadine dan kode verifikasi"> | <img src="docs/gambar/hp-berkas.webp" width="250" alt="Daftar berkas di HP dengan lingkaran sisa hari kerja"> | <img src="docs/gambar/hp-permohonan.webp" width="250" alt="Gambar tahap permohonan di HP dengan langkah berikutnya"> |
+
+## Kegunaan
+
+- **Pelacakan.** Pemohon memeriksa tahap permohonannya dengan ID Nadine dan kode verifikasi. Petugas PTSP mencarinya dari nama perusahaan, barang, atau nomor PKSI.
+- **Hitungan hari kerja.** Libur nasional dan cuti bersama tidak dihitung, dan pegawai diingatkan saat batas mendekat.
+- **Sedikit mengetik.** Naskah Nadine bisa ditempel, dan formulir bisa diisi dari berkasnya. Isian otomatis selalu diperiksa sebelum disimpan.
+- **Tanya analis.** Pertanyaan dari PTSP masuk ke analis yang piket, dan jawabannya bisa dijadikan FAQ.
+- **Akun importir.** Importir melihat permohonannya sendiri, mengunggah data yang diminta, dan mengunduh PKSI.
+- **Pustaka.** Kajian mencatat pos yang dipilih dan tidak dipilih beserta alasannya. Kajian serupa ditampilkan dengan alasan kemiripannya.
+
+Gambaran sistem, pihak yang memakai, dan alur kerjanya ada di [docs/SISTEM.md](docs/SISTEM.md).
+
+## Mencoba di komputer sendiri
+
+Butuh Git, Docker, dan Node.js 24 atau yang lebih baru. Di Mac, Docker bisa dipasang dengan `brew install colima docker docker-compose docker-buildx`, lalu `colima start --memory 6`.
 
 ```bash
+git clone https://github.com/okiprakasa/HARMONI.git
+cd HARMONI
 npm ci
 npm run siapkan
 docker compose --profile lengkap up -d --build
 ```
 
-Buka http://localhost:3000. Kode masuk dan email pemohon muncul di kotak email uji, http://localhost:8025.
+1. Buka http://localhost:3000 dan pilih **Masuk**.
+2. Isi salah satu email contoh di bawah ini.
+3. Ambil kode masuknya di kotak email uji, http://localhost:8025.
 
-Akun contoh: `tu`, `pelaksana1`, `kasi1`, `kasubdit`, `direktur`, `ptsp`, `admin`, semuanya `@contoh.go.id`. Akun importir: `importir1` dan `importir2` `@perusahaan.contoh`.
+| Akun contoh | Peran |
+|---|---|
+| `tu@contoh.go.id` | Mendaftarkan permohonan |
+| `pelaksana1@contoh.go.id` | Meneliti dan memperbarui status |
+| `kasi1@contoh.go.id` | Membagi dan mereviu berkas |
+| `kasubdit@contoh.go.id`, `direktur@contoh.go.id` | Melihat dasbor |
+| `ptsp@contoh.go.id` | Mencari status dan bertanya ke analis |
+| `admin@contoh.go.id` | Mengatur pengguna, hari libur, dan kebijakan |
+| `importir1@perusahaan.contoh`, `importir2@perusahaan.contoh` | Melihat permohonan perusahaannya |
 
 ## Mengembangkan
+
+Dibangun dengan Next.js, TypeScript, PostgreSQL, Prisma, dan pg-boss.
 
 ```bash
 docker compose up -d
@@ -32,18 +72,23 @@ npm run dev
 
 | Perintah | Kegunaan |
 |---|---|
-| `npm run uji` | Uji unit: angka wajib hari kerja, pembaca naskah, dan penyaring sebelum mengunggah |
-| `npm run build` lalu `npm run uji:e2e` | Uji alur di ukuran komputer, Android, dan iPhone. Setiap putaran membuat basis data `harmoni_uji_*` baru |
-| `npm run build` lalu `npm run uji:alur` | Uji yang sama, dibagi tiga bagian yang berjalan bersamaan sehingga lebih cepat |
 | `npm run tipe` | Pemeriksaan tipe |
+| `npm run uji` | Uji unit: angka wajib hari kerja, pembaca naskah, dan penyaring sebelum mengunggah |
+| `npm run build` lalu `npm run uji:alur` | Uji alur di ukuran komputer, Android, dan iPhone, dibagi tiga bagian yang berjalan bersamaan. Setiap putaran membuat basis data `harmoni_uji_*` baru |
+| `npm run build` lalu `npm run uji:e2e` | Uji yang sama tanpa dibagi, cocok untuk menjalankan satu berkas uji |
 | `node scripts/kirim.mjs -m "Judul" -- berkas` | Menjalankan semua pemeriksaan, commit, push ke `main`, lalu menunggu hasil GitHub |
 
-Pembacaan arsip butuh `pdftotext`, `pdftoppm`, dan Tesseract (di Mac: `brew install poppler tesseract tesseract-lang`). Paket Docker sudah memuatnya.
-
-## Pemeriksaan otomatis
+Pembacaan arsip butuh `pdftotext`, `pdftoppm`, dan Tesseract. Di Mac: `brew install poppler tesseract tesseract-lang`. Paket Docker sudah memuatnya.
 
 Setiap perubahan di GitHub menjalankan uji unit, uji alur, `npm audit`, CodeQL, pemindaian rahasia, dan Trivy. Cabang `main` yang lulus menghasilkan paket di GitHub Container Registry.
 
 ## Memasang di server
 
-Prototipe dan server resmi memakai susunan yang berbeda. Langkah lengkapnya, termasuk proksi HTTPS, cadangan, uji pulih, dan pembaruan, ada di [server/PANDUAN.md](server/PANDUAN.md).
+Server resmi memakai susunan yang berbeda dari prototipe. Langkah lengkapnya, termasuk HTTPS, cadangan, uji pulih, dan pembaruan, ada di [server/PANDUAN.md](server/PANDUAN.md).
+
+## Keamanan data
+
+- Hak akses diperiksa di server pada setiap permintaan, dan perubahan penting tercatat di log audit.
+- Berkas yang diunggah dipindai antivirus dan tidak punya tautan publik.
+- Isi dokumen tidak dikirim ke layanan luar. Notifikasi hanya berisi kalimat umum.
+- Bila menemukan celah keamanan, hubungi pemilik repositori secara langsung. Jangan menulis rinciannya di Issues, karena terbuka untuk umum.
