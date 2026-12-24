@@ -22,9 +22,15 @@ export function isiFormulir(f: HTMLFormElement, data: Record<string, string | nu
 /** Satu ketukan untuk menempel. Bila peramban tidak mengizinkan, kotak tempel dibuka, dan menutup lagi begitu teksnya dikenali. */
 export function Tempel({ nama, terbaca, bantu, utama }: { nama: string; terbaca: (teks: string) => boolean; bantu: string; utama?: boolean }) {
   const [kotak, setKotak] = useState(false), tombol = useRef<HTMLButtonElement>(null);
+  // Hasil tempelan dihitung sebagai isian, supaya jendelanya bertanya dulu sebelum menutup.
+  const kenali = (teks: string) => {
+    const ya = terbaca(teks);
+    if (ya) tombol.current?.dispatchEvent(new Event("input", { bubbles: true }));
+    return ya;
+  };
   const coba = async () => {
     const teks = await navigator.clipboard?.readText?.().catch(() => "");
-    setKotak(!(teks?.trim() && terbaca(teks)));
+    setKotak(!(teks?.trim() && kenali(teks)));
   };
   return (
     <div className="tempel">
@@ -32,7 +38,7 @@ export function Tempel({ nama, terbaca, bantu, utama }: { nama: string; terbaca:
       {kotak && (
         <div className="isian">
           <label htmlFor="kotak-tempel">Tempel teksnya di sini</label>
-          <textarea id="kotak-tempel" rows={3} autoFocus aria-describedby="kotak-tempel-bantu" onInput={(e) => e.stopPropagation()} onChange={(e) => { const t = e.target.value; if (t.trim().length > 5 && terbaca(t)) { setKotak(false); tombol.current?.focus(); } }} />
+          <textarea id="kotak-tempel" rows={3} autoFocus aria-describedby="kotak-tempel-bantu" onInput={(e) => e.stopPropagation()} onChange={(e) => { const t = e.target.value; if (t.trim().length > 5 && kenali(t)) { setKotak(false); tombol.current?.focus(); } }} />
           <small id="kotak-tempel-bantu">{bantu}</small>
         </div>
       )}

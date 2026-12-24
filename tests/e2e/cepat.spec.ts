@@ -51,6 +51,38 @@ test("disposisi ditempel pada permohonan yang sudah terdaftar, dan nama tak dike
   expect((await kirim(page.request, `/api/permohonan/${b.id}/disposisi`, { tanggal_disposisi: "2026-10-06" })).status()).toBe(403);
 });
 
+test("jendela di HP bisa ditarik turun, dan isian yang sudah ditempel ditanyakan dulu", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await masuk(context, "tu");
+  const b = await daftar(page.request, { tanggal_diterima: "2026-10-05" });
+  await page.goto(`/permohonan/${b.id}`);
+  const lembar = page.getByRole("dialog", { name: "Tempel disposisi Nadine" }), tanya = page.getByRole("alertdialog", { name: "Isian ini belum disimpan" });
+  const tarik = async () => {
+    const k = (await lembar.locator(".gagang").boundingBox())!;
+    await page.mouse.move(k.x + k.width / 2, k.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(k.x + k.width / 2, k.y + 200, { steps: 5 });
+    await page.mouse.up();
+  };
+  const buka = async () => {
+    await page.getByRole("button", { name: "Tempel disposisi Nadine" }).click();
+    await expect(lembar).toBeVisible();
+    await lembar.evaluate((d) => Promise.all(d.getAnimations().map((g) => g.finished)));
+  };
+  await buka();
+  await tarik();
+  await expect(lembar).toHaveCount(0);
+  await buka();
+  await tempel(page, "Tempel", tabel("Analis Contoh Dua"));
+  await tarik();
+  await tanya.getByRole("button", { name: "Lanjut mengisi" }).click();
+  await expect(lembar).toBeVisible();
+  await page.keyboard.press("Escape");
+  await tanya.getByRole("button", { name: "Buang isian" }).click();
+  await expect(tanya).toHaveCount(0);
+  await expect(lembar).toHaveCount(0);
+});
+
 test("pelaksana menempel beberapa naskah sekaligus, lalu memindahkan banyak berkas bersama", async ({ page, context }) => {
   const pelaksana = await db.pengguna.findFirstOrThrow({ where: { email: "pelaksana3@contoh.go.id" } });
   await masuk(context, "tu");
@@ -128,4 +160,12 @@ test("admin menempel banyak pegawai: semua tersimpan, atau tidak satu pun", asyn
 test("hari libur resmi terisi, dan tahun tetap menunggu pernyataan admin", async () => {
   const tahun = (t: number, jenis: "nasional" | "cuti_bersama") => db.hari_libur.count({ where: { jenis, tanggal: { gte: new Date(`${t}-01-01`), lt: new Date(`${t + 1}-01-01`) } } });
   expect([await tahun(2026, "nasional"), await tahun(2026, "cuti_bersama"), await tahun(2027, "cuti_bersama")]).toEqual([17, 8, 8]);
+});
+
+test("iPhone mendapat penanda aplikasi dan layar pembuka untuk ukurannya", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute("content", "yes");
+  const gambar = await page.locator('link[rel="apple-touch-startup-image"]').evaluateAll((d) => d.map((l) => l.getAttribute("href")!));
+  expect(gambar.length).toBeGreaterThan(10);
+  for (const g of gambar) expect((await request.get(g)).headers()["content-type"]).toBe("image/png");
 });

@@ -28,7 +28,7 @@ export const PANDUAN: Record<Peran | "publik", Langkah[]> = {
   ],
   tu: [
     { ikon: "daftar", judul: "Daftarkan permohonan", teks: "Tempel dari Nadine atau pilih berkas permohonannya, dan isian terisi sendiri. Anda tinggal memeriksa.", ke: "/permohonan/baru" },
-    { ikon: "surat", judul: "Catat disposisi", teks: "Salin tabel Tindak Lanjut Naskah Dinas di Nadine, lalu tempel. Tanggal, seksi, dan pelaksananya tercatat sekaligus.", ke: "/cari" },
+    { ikon: "surat", judul: "Catat disposisi", teks: "Salin tabel Tindak Lanjut Naskah Dinas di Nadine, lalu tempel. Tanggal, seksi, dan pelaksananya tercatat sekaligus. Di iPhone, ketuk juga tulisan kecil Tempel yang muncul.", ke: "/cari" },
     { ikon: "berkas", judul: "Catat hardcopy dan barang contoh", teks: "Tombolnya ada di rincian permohonan, bagian Data pokok dan Barang contoh." },
     { ikon: "importir", judul: "Periksa akun dan unggahan importir", teks: "Cocokkan nomor identitas, lalu setujui akunnya.", ke: "/importir" },
   ],
@@ -36,7 +36,7 @@ export const PANDUAN: Record<Peran | "publik", Langkah[]> = {
     { ikon: "berkas", judul: "Buka Berkas saya", teks: "Yang paling mendesak ada di atas. Lingkaran menunjukkan sisa hari kerja.", ke: "/berkas" },
     { ikon: "selesai", judul: "Ketuk langkah berikutnya", teks: "Tombol di setiap berkas sudah berisi langkah yang paling lazim. Salah ketuk bisa diurungkan." },
     { ikon: "pilih", judul: "Banyak berkas sekaligus", teks: "Ketuk Pilih beberapa, tandai berkasnya, lalu pindahkan statusnya bersama-sama." },
-    { ikon: "isi", judul: "Tidak perlu mengetik nomor surat", teks: "Salin kartu naskahnya di Nadine, lalu ketuk Tempel dari Nadine. Berkas suratnya juga bisa dibaca langsung." },
+    { ikon: "isi", judul: "Tidak perlu mengetik nomor surat", teks: "Salin kartu naskahnya di Nadine, lalu ketuk Tempel dari Nadine. Di iPhone, ketuk juga tulisan kecil Tempel yang muncul. Berkas suratnya juga bisa dibaca langsung." },
     { ikon: "lab", judul: "Barang diuji di lab", teks: "Catat uji lab saat ND dikirim. Hitungan berhenti, lalu berjalan lagi setelah hasil lab dicatat." },
     { ikon: "pustaka", judul: "Cari kajian serupa", teks: "Pustaka menyimpan kajian lama yang bisa dijadikan pembanding.", ke: "/pustaka" },
   ],

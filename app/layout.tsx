@@ -12,17 +12,23 @@ import { PenyediaKabar } from "@/komponen/kabar";
 import { MENU, MENU_PUBLIK } from "@/lib/menu";
 import { ambilPengguna, BERANDA } from "@/lib/sesi";
 import { NAMA_PERAN } from "@/lib/status";
+import UKURAN_IPHONE from "@/lib/ukuran-iphone.json";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { default: "HARMONI", template: "%s | HARMONI" },
   description: "Himpunan Arsip dan Monitoring Klasifikasi",
   applicationName: "HARMONI",
-  appleWebApp: { capable: true, title: "HARMONI", statusBarStyle: "default" },
+  appleWebApp: {
+    capable: true, title: "HARMONI", statusBarStyle: "default",
+    startupImage: UKURAN_IPHONE.map(([w, h, s]) => ({ url: `/ikon/pembuka/${w}x${h}@${s}.png`, media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${s}) and (orientation: portrait)` })),
+  },
+  // Next hanya menulis penanda umumnya. iPhone baru menampilkan layar pembuka bila penanda Apple juga ada.
+  other: { "apple-mobile-web-app-capable": "yes" },
   icons: { icon: "/ikon/192.png", apple: "/ikon/apple.png" },
   robots: { index: false },
 };
-export const viewport: Viewport = { themeColor: "#14294B", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#14294B", colorScheme: "only light", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default async function Tata({ children }: { children: ReactNode }) {
   const p = await ambilPengguna();

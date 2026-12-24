@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
-import { TANYA_TUTUP } from "./jaga";
+import { bolehBuang } from "./jaga";
 /** Isinya hanya ada di halaman saat terbuka, sehingga id isian tidak pernah kembar. Fokus kembali ke tombol pembukanya. Di HP tampil sebagai lembar dari bawah yang bisa ditarik turun. */
 export function Dialog({ buka, ...lain }: { buka: boolean; tutup: () => void; judul: string; children: ReactNode }) {
   return buka ? <Isi {...lain} /> : null;
@@ -11,7 +11,9 @@ function Isi({ tutup, judul, children }: { tutup: () => void; judul: string; chi
     const asal = kembali;
     return () => { if (asal?.isConnected) asal.focus(); };
   }, []);
-  const boleh = () => !berubah.current || confirm(TANYA_TUTUP);
+  const cobaTutup = async () => {
+    if (!berubah.current || await bolehBuang()) wadah.current?.close();
+  };
   const luar = (e: { target: EventTarget; clientX: number; clientY: number }) => {
     const k = wadah.current!.getBoundingClientRect();
     return e.target === wadah.current && (e.clientX < k.left || e.clientX > k.right || e.clientY < k.top || e.clientY > k.bottom);
@@ -20,14 +22,15 @@ function Isi({ tutup, judul, children }: { tutup: () => void; judul: string; chi
     if (mulai.current === null) return;
     const turun = e.clientY - mulai.current;
     mulai.current = null;
-    if (turun > 90 && boleh()) return wadah.current?.close();
+    if (turun > 90 && !berubah.current) return wadah.current?.close();
     wadah.current?.style.removeProperty("translate");
+    if (turun > 90) void cobaTutup();
   };
   return (
     <dialog
       aria-label={judul} onClose={tutup} onInput={() => { berubah.current = true; }}
-      onPointerDown={(e) => { diLuar.current = luar(e); }} onClick={(e) => { if (diLuar.current && luar(e) && boleh()) e.currentTarget.close(); }}
-      onCancel={(e) => { if (e.target === e.currentTarget && !boleh()) e.preventDefault(); }}
+      onPointerDown={(e) => { diLuar.current = luar(e); }} onClick={(e) => { if (diLuar.current && luar(e)) void cobaTutup(); }}
+      onCancel={(e) => { if (e.target === e.currentTarget && berubah.current) { e.preventDefault(); void cobaTutup(); } }}
       ref={(d) => { wadah.current = d; if (d && !d.open) { kembali = document.activeElement as HTMLElement | null; d.showModal(); } }}
     >
       <div

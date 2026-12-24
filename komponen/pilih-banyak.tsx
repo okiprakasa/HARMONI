@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from "react";
 import { kembali, type Status } from "@/lib/status";
 import { Dialog } from "./dialog";
 import { Ikon } from "./ikon";
@@ -53,12 +53,11 @@ export function Centang({ id, nama }: { id: string; nama: string }) {
 /** Berkas yang gagal tetap terbuka beserta sebabnya. Yang sudah tersimpan keluar dari daftar, jadi tidak terkirim dua kali. */
 export function useBanyak(isi: Butir[], selesai: () => void) {
   const router = useRouter(), kabar = useKabar();
-  const k = useKirim();
+  const k = useKirim(), [menunggu, perbarui] = useTransition();
   const [buka, setBuka] = useState<Butir[] | null>(null), [gagal, setGagal] = useState<Record<string, GalatKirim>>({});
   const simpan = async (alamat: string, data: object, teks: (n: number) => string, urungkan?: Status) => {
     const h = await k.jalankan<Hasil>(alamat, data);
     if (!h) return;
-    router.refresh();
     if (h.berhasil.length) kabar({
       teks: teks(h.berhasil.length),
       aksi: urungkan && { nama: "Urungkan", kerjakan: async () => {
@@ -68,11 +67,15 @@ export function useBanyak(isi: Butir[], selesai: () => void) {
         router.refresh();
       } },
     });
-    setGagal(Object.fromEntries(h.gagal.map((g) => [g.id, g])));
-    if (h.gagal.length) setBuka((b) => b!.filter((x) => h.gagal.some((g) => g.id === x.id)));
-    else { setBuka(null); selesai(); }
+    // Jendela baru menutup bersama daftar yang sudah diperbarui. Kalau lebih dulu, simpanan berikutnya memakai status lama dan ditolak.
+    perbarui(() => {
+      router.refresh();
+      setGagal(Object.fromEntries(h.gagal.map((g) => [g.id, g])));
+      if (h.gagal.length) setBuka((b) => b!.filter((x) => h.gagal.some((g) => g.id === x.id)));
+      else { setBuka(null); selesai(); }
+    });
   };
-  return { ...k, buka, gagal, simpan, mulai: () => { k.setGalat(null); setGagal({}); setBuka(isi); }, tutup: () => setBuka(null) };
+  return { ...k, sibuk: k.sibuk || menunggu, buka, gagal, simpan, mulai: () => { k.setGalat(null); setGagal({}); setBuka(isi); }, tutup: () => setBuka(null) };
 }
 export const Sebab = ({ g }: { g?: GalatKirim }) => (g ? <span className="galat" role="alert">{g.galat}</span> : null);
 

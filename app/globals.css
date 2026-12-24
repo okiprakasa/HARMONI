@@ -72,6 +72,7 @@ main { padding: 28px 32px 56px; max-width: 1240px; width: 100%; margin-inline: a
 .tombol.utama { background: var(--biru); color: var(--putih); }
 .tombol.utama:hover { background: #224a86; }
 .tombol.polos { border-color: transparent; padding-inline: 8px; margin-left: -8px; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.tombol.bahaya { border-color: var(--merah); color: var(--merah); }
 .tombol:disabled { opacity: 0.6; cursor: progress; }
 .isian { display: grid; gap: 6px; align-content: start; }
 .isian label, .isian .label { font-weight: 600; font-size: 0.9375rem; }
@@ -83,6 +84,7 @@ input:not([type="checkbox"], [type="radio"]), select, textarea {
 :is(input, select, textarea)[data-terisi] { background-color: #fdf3d9 !important; border-color: var(--emas) !important; }
 select { appearance: none; padding-right: 36px; background: var(--putih) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231b2433' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; }
 input[type="date"] { appearance: none; height: 44px; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 input::placeholder, textarea::placeholder { color: var(--redup); opacity: 1; }
 textarea { min-height: 96px; resize: vertical; }
 [aria-invalid="true"] { border-color: var(--merah) !important; border-width: 2px !important; }
@@ -209,6 +211,7 @@ dialog::backdrop { background: rgb(20 41 75 / 0.5); }
 dialog[open] { animation: muncul 0.28s var(--luwes); }
 @keyframes muncul { from { transform: translateY(16px) scale(0.98); } }
 .gagang { display: none; }
+dialog.tanya p { margin: 0 0 20px; font-size: 1.0625rem; } dialog.tanya .baris { justify-content: flex-end; }
 .kabar { animation: muncul 0.28s var(--luwes); position: fixed; z-index: 10; left: 50%; translate: -50% 0; bottom: 24px; background: var(--navy); color: var(--putih); border-radius: 12px; padding: 8px 8px 8px 18px; display: flex; gap: 12px; align-items: center; width: max-content; max-width: calc(100vw - 24px); }
 .kabar button { min-height: 44px; font: inherit; font-weight: 700; color: var(--putih); background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0 12px; }
 .kabar :focus-visible { outline-color: var(--putih); }
@@ -362,12 +365,14 @@ html[data-arah="mundur"]::view-transition-new(.halaman) { animation-name: dari-k
   .alat-daftar > * { flex: 1; } .alat-daftar { gap: 8px; } .kecil-hp { flex: 1 1 auto; gap: 6px; padding-inline: 8px; font-size: 0.8125rem; white-space: nowrap; }
   .bilah-pilihan { position: fixed; inset: auto 12px calc(72px + env(safe-area-inset-bottom)); } .bilah-pilihan .baris { flex: 1; justify-content: flex-end; gap: 8px; } .bilah-pilihan .tombol { padding-inline: 12px; }
   .sedang-memilih { padding-bottom: 96px; }
-  .posisi-kini { padding-top: 4px; gap: 8px; } .alur-3d { --skala: 0.8; height: 210px; margin-inline: -16px; } .ringkas { gap: 0; } .ringkas .alur-3d { --skala: 0.62; height: 164px; } .beranda-lacak { gap: 16px; }
+  .posisi-kini { padding-top: 4px; gap: 8px; } .alur-3d { --skala: 0.8; height: 226px; margin-inline: -16px; } .ringkas { gap: 0; } .ringkas .alur-3d { --skala: 0.62; height: 164px; } .beranda-lacak { gap: 16px; }
   .tindakan, .tindakan > .baris, .tindakan .tombol { width: 100%; }
   .panel-isi { padding: 16px; } .panel-isi .baris > .tempel, .panel-isi .tempel > .tombol { width: 100%; }
   .titian { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; scrollbar-width: none; } .titian button { white-space: nowrap; }
   /* Dialog menjadi lembar dari bawah yang bisa ditarik turun. */
   dialog { margin: auto 0 0; width: 100%; max-width: none; max-height: 92dvh; border-radius: 22px 22px 0 0; padding: 0 20px calc(20px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  /* Bayangan putih menutup celah di antara lembar dan papan ketik. */
+  dialog { box-shadow: 0 50vh 0 var(--putih); } dialog.tanya { padding-top: 24px; } dialog.tanya .tombol { flex: 1; }
   dialog[open] { animation: lembar-naik 0.34s var(--luwes); }
   @keyframes lembar-naik { from { transform: translateY(100%); } }
   .gagang { display: block; position: sticky; top: 0; z-index: 1; height: 30px; margin: 0 -20px; background: var(--putih); touch-action: none; cursor: grab; }
