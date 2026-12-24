@@ -82,27 +82,7 @@ Setiap perubahan di GitHub menjalankan uji unit, uji alur, `npm audit`, CodeQL, 
 
 ## Memindahkan ke komputer lain
 
-Komputer baru butuh Git, Docker, dan Node.js seperti di atas.
-
-1. Di komputer lama, lepas alamatnya lalu buat paket pindahan. Paketnya tersimpan di folder `Pindahan-HARMONI` di folder pengguna.
-
-   ```bash
-   node scripts/pindah.mjs lepas
-   node scripts/pindah.mjs kemas
-   ```
-
-2. Salin folder itu ke folder pengguna di komputer baru dengan AirDrop atau flashdisk. Isinya kunci, jadi jangan dikirim lewat chat atau email.
-3. Di komputer baru, pasang lalu sambungkan alamatnya.
-
-   ```bash
-   git clone https://github.com/okiprakasa/HARMONI.git
-   cd HARMONI
-   npm ci
-   node scripts/pindah.mjs pasang
-   node scripts/pindah.mjs sambung
-   ```
-
-4. Setelah semuanya berjalan, hapus folder `Pindahan-HARMONI` di kedua komputer. Alamatnya hanya boleh tersambung dari satu komputer, supaya data tidak terbagi dua.
+Data, kunci, dan alamatnya dibawa dengan `scripts/pindah.mjs`. Langkah lengkapnya, termasuk teks siap salin untuk Claude di komputer baru, ada di [docs/PINDAH.md](docs/PINDAH.md).
 
 ## Memasang di server
 

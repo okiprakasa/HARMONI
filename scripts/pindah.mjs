@@ -3,7 +3,7 @@
 //   node scripts/pindah.mjs lepas             di komputer lama: mematikan sambungan alamat
 //   node scripts/pindah.mjs pasang [folder]   di komputer baru: memasang paket itu
 //   node scripts/pindah.mjs sambung           di komputer baru: menyalakan sambungan alamat
-// Paketnya berisi kunci. Simpan di luar folder proyek dan hapus setelah selesai.
+// Panduannya di docs/PINDAH.md. Paketnya berisi kunci. Simpan di luar folder proyek dan hapus setelah selesai.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, chmodSync, closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -55,6 +55,7 @@ function kemas() {
   salin(SAMBUNGAN, path.join(PAKET, "sambungan"), "kunci sambungan alamat");
   salin(MEMORI, path.join(PAKET, "claude", "memory"), "memori Claude");
   salin(path.join(homedir(), ".claude", "CLAUDE.md"), path.join(PAKET, "claude", "CLAUDE.md"), "aturan umum Claude");
+  salin(path.join("docs", "PINDAH.md"), path.join(PAKET, "BACA-DULU.md"), "panduan pindah");
   writeFileSync(path.join(PAKET, "SIDIK"), isiFolder(PAKET).filter((f) => path.basename(f) !== ".DS_Store").map((f) => `${sidik(path.join(PAKET, f))}  ${f}\n`).join(""));
   console.log(`\nSELESAI  Paket ada di ${PAKET}. Isinya kunci, jadi jangan dikirim lewat chat atau email.`);
   if (tersambung()) console.log("CATATAN  Alamatnya masih tersambung ke komputer ini. Perubahan data setelah ini tidak ikut terbawa.");
