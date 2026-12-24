@@ -6,6 +6,12 @@ HARMONI membantu melacak permohonan Penetapan Klasifikasi Sebelum Impor (PKSI) d
 
 Versi yang bisa disunting: [arsitektur.pptx](arsitektur.pptx).
 
+## Keadaan sekarang
+
+- Ketiga tahap sudah dibangun: pelacakan dan FAQ, tanya analis dan akun importir, serta pustaka pengetahuan.
+- Masih prototipe dengan data fiktif. Data asli baru boleh masuk setelah aplikasi berada di server resmi dan diperiksa Unit TI.
+- Telegram dan AI lokal sudah tersedia, tetapi mati sejak awal.
+
 ## Yang memakai
 
 | Pihak | Kegunaan |

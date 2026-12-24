@@ -32,7 +32,7 @@ npm run dev
 
 | Perintah | Kegunaan |
 |---|---|
-| `npm run uji` | Uji hitungan hari kerja, termasuk angka wajib |
+| `npm run uji` | Uji unit: angka wajib hari kerja, pembaca naskah, dan penyaring sebelum mengunggah |
 | `npm run build` lalu `npm run uji:e2e` | Uji alur di ukuran komputer, Android, dan iPhone. Setiap putaran membuat basis data `harmoni_uji_*` baru |
 | `npm run build` lalu `npm run uji:alur` | Uji yang sama, dibagi tiga bagian yang berjalan bersamaan sehingga lebih cepat |
 | `npm run tipe` | Pemeriksaan tipe |

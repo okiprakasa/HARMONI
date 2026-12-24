@@ -6,7 +6,7 @@ export async function GET() {
   return new Response(new Uint8Array(await templat()), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": 'attachment; filename="templat-impor-harmoni.xlsx"',
+      "Content-Disposition": 'attachment; filename="templat-impor-HARMONI.xlsx"',
     },
   });
 }
