@@ -40,7 +40,8 @@ function salin(dari, ke, nama) {
   if (!existsSync(dari)) return;
   if (existsSync(ke)) return console.log(`dilewati  ${nama}, karena sudah ada di sini`);
   mkdirSync(path.dirname(ke), { recursive: true });
-  cpSync(dari, ke, { recursive: true });
+  // Mac menambah berkas "._" di flashdisk. Isinya tidak berguna di komputer lain.
+  cpSync(dari, ke, { recursive: true, filter: (f) => !/^(\._.*|\.DS_Store)$/.test(path.basename(f)) });
   console.log(`disalin   ${nama}`);
 }
 
@@ -56,6 +57,7 @@ function kemas() {
   salin(MEMORI, path.join(PAKET, "claude", "memory"), "memori Claude");
   salin(path.join(homedir(), ".claude", "CLAUDE.md"), path.join(PAKET, "claude", "CLAUDE.md"), "aturan umum Claude");
   salin(path.join("docs", "PINDAH.md"), path.join(PAKET, "BACA-DULU.md"), "panduan pindah");
+  salin(path.join("docs", "PINDAH-WINDOWS.md"), path.join(PAKET, "BACA-DULU-WINDOWS.md"), "panduan pindah ke Windows");
   writeFileSync(path.join(PAKET, "SIDIK"), isiFolder(PAKET).filter((f) => path.basename(f) !== ".DS_Store").map((f) => `${sidik(path.join(PAKET, f))}  ${f}\n`).join(""));
   console.log(`\nSELESAI  Paket ada di ${PAKET}. Isinya kunci, jadi jangan dikirim lewat chat atau email.`);
   if (tersambung()) console.log("CATATAN  Alamatnya masih tersambung ke komputer ini. Perubahan data setelah ini tidak ikut terbawa.");
@@ -95,7 +97,9 @@ function sambung() {
   if (tersambung()) return console.log("Alamatnya sudah tersambung dari komputer ini.");
   const jaringan = docker(["inspect", "-f", "{{range $n, $_ := .NetworkSettings.Networks}}{{$n}}{{end}}", susun(["ps", "-q", "app"], { diam: true }).isi || batal("HARMONI belum berjalan di sini.")], { diam: true }).isi;
   docker(["rm", KONTAINER], { diam: true });
-  docker(["run", "-d", "--name", KONTAINER, "--restart", "unless-stopped", "--network", jaringan, "-v", `${SAMBUNGAN}:/home/nonroot/.cloudflared:ro`, "cloudflare/cloudflared:latest", "tunnel", "--no-autoupdate", "run"]);
+  // Di Linux, kuncinya hanya terbaca oleh pemiliknya.
+  const pemilik = process.platform === "linux" ? ["--user", `${process.getuid()}:${process.getgid()}`] : [];
+  docker(["run", "-d", "--name", KONTAINER, "--restart", "unless-stopped", "--network", jaringan, ...pemilik, "-v", `${SAMBUNGAN}:/home/nonroot/.cloudflared:ro`, "cloudflare/cloudflared:latest", "tunnel", "--no-autoupdate", "run"]);
   console.log("SELESAI  Alamatnya tersambung dari komputer ini. Pastikan sudah dilepas di komputer lama.");
 }
 function lepas() {

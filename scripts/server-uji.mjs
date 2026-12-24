@@ -1,10 +1,11 @@
 // Menyiapkan basis data uji yang selalu baru, lalu menjalankan hasil build.
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
+import { perintah } from "./perintah.mjs";
 import { URL_UJI, lingkungan } from "../tests/e2e/lingkungan.mjs";
 const env = { ...process.env, ...lingkungan };
 // "migrate deploy" membuat basis data bila belum ada. Tidak ada basis data yang dikosongkan atau dihapus.
-const npx = (...a) => execFileSync("npx", a, { env, stdio: "inherit" });
+const npx = (...a) => execFileSync(...perintah("npx", a, { env, stdio: "inherit" }));
 if (!/\/harmoni_uji_\w+$/.test(URL_UJI)) throw new Error("Nama basis data uji harus diawali harmoni_uji_.");
 npx("prisma", "migrate", "deploy");
 npx("prisma", "db", "seed");

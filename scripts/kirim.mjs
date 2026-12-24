@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
+import { perintah as lewat } from "./perintah.mjs";
 import { masalahBerkas, masalahIsi, ringkasGalat } from "./periksa-kirim.mjs";
 
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
@@ -22,7 +23,7 @@ const tidur = (ms) => new Promise((s) => setTimeout(s, ms));
 async function langkah(nama, perintah, ...arg) {
   const mulai = Date.now(), log = `${CATATAN}/${nama.replaceAll(" ", "-")}.log`;
   const { kode, isi } = await new Promise((selesai) => {
-    const p = spawn(perintah, arg, { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(...lewat(perintah, arg, { stdio: ["ignore", "pipe", "pipe"] }));
     let isi = "";
     for (const s of [p.stdout, p.stderr]) s.setEncoding("utf8").on("data", (d) => (isi += d));
     p.on("error", (e) => selesai({ kode: 1, isi: e.message }));

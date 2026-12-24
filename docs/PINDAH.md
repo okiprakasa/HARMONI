@@ -2,6 +2,8 @@
 
 Panduan hari H. Alamat `harmoni.work` tetap sama, dan HP tidak perlu memasang ulang. Selama pindah, alamatnya tidak bisa dibuka, biasanya sekitar satu jam.
 
+**Komputer barunya Windows?** Pakai [PINDAH-WINDOWS.md](PINDAH-WINDOWS.md), yang langkahnya khusus.
+
 ## Sebelum hari H
 
 - [ ] Komputer baru punya ruang kosong paling sedikit 20 GB dan memori 16 GB.
@@ -34,7 +36,7 @@ Pasang HARMONI di komputer ini, pindahan dari komputer lama. Saya bukan programm
 Paket pindahannya ada di folder Pindahan-HARMONI di folder pengguna saya. Isinya kunci rahasia: jangan tampilkan isinya, jangan unggah, dan jangan masukkan ke Git.
 
 1. Periksa folder Pindahan-HARMONI ada dan berisi berkas SIDIK. Bila tidak ada, berhenti dan beri tahu saya.
-2. Periksa Git, Node.js 24 atau lebih baru, dan Docker beserta Docker Compose. Sebutkan yang belum ada, minta izin saya sekali, lalu pasang dari sumber resminya. Di Mac pakai Homebrew dan Colima dengan memori 6 GB. Di Windows pakai Docker Desktop. Pastikan Docker berjalan, dan menyala sendiri saat komputer dihidupkan.
+2. Periksa Git, Node.js 24 atau lebih baru, dan Docker beserta Docker Compose. Sebutkan yang belum ada, minta izin saya sekali, lalu pasang dari sumber resminya. Di Mac pakai Homebrew dan Colima dengan memori 6 GB. Pastikan Docker berjalan, dan menyala sendiri saat komputer dihidupkan.
 3. Di folder Projects di folder pengguna saya (buat bila belum ada), ambil kodenya:
    git clone -c core.autocrlf=false https://github.com/okiprakasa/HARMONI.git
    Jangan menjalankan "docker compose up" atau "npm run siapkan" sebelum langkah 4, karena pemasangan menolak basis data yang sudah berisi.
@@ -42,7 +44,7 @@ Paket pindahannya ada di folder Pindahan-HARMONI di folder pengguna saya. Isinya
 5. Pastikan http://localhost:3000/api/sehat menjawab sehat, dan jumlah baris tabel permohonan tidak nol.
 6. Tanyakan kepada saya: "Apakah alamatnya sudah dilepas di komputer lama?" Tunggu jawaban saya. Setelah saya jawab sudah, jalankan "node scripts/pindah.mjs sambung".
 7. Pastikan https://harmoni.work/api/sehat menjawab sehat.
-8. Periksa .claude/hooks/cadangan.mjs. Alamat folder Google Drive di dalamnya milik Mac lama. Bila folder itu tidak ada di sini, atau komputer ini Windows, sesuaikan dan uji dengan "node .claude/hooks/cadangan.mjs --paksa".
+8. Periksa .claude/hooks/cadangan.mjs. Alamat folder Google Drive di dalamnya milik Mac lama. Bila folder itu tidak ada di sini, sesuaikan dan uji dengan "node .claude/hooks/cadangan.mjs --paksa".
 9. Periksa "gh auth status". Bila belum masuk, pandu saya masuk ke GitHub.
 10. Laporkan singkat: apa yang sudah berjalan, apa yang belum, dan cara saya mencobanya. Ingatkan saya menghapus folder Pindahan-HARMONI di kedua komputer, dan membuka sesi Claude berikutnya langsung di folder Projects/HARMONI.
 ```

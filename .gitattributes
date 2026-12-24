@@ -1,0 +1,2 @@
+# Akhir baris selalu LF, juga di Windows, karena skrip di dalam paket Docker membacanya di Linux.
+* text=auto eol=lf

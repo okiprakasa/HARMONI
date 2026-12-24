@@ -20,6 +20,23 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run uji
 
+  # Supaya HARMONI tetap bisa dikembangkan di Windows.
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run tipe
+      - run: npm run uji
+      # Hanya mendaftar ujinya, karena basis data dan antivirusnya tidak tersedia di sini.
+      - run: npm run uji:alur -- --list
+
   alur:
     name: Uji alur, bagian ${{ matrix.bagian }}
     runs-on: ubuntu-latest

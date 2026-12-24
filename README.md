@@ -82,7 +82,7 @@ Setiap perubahan di GitHub menjalankan uji unit, uji alur, `npm audit`, CodeQL, 
 
 ## Memindahkan ke komputer lain
 
-Data, kunci, dan alamatnya dibawa dengan `scripts/pindah.mjs`. Langkah lengkapnya, termasuk teks siap salin untuk Claude di komputer baru, ada di [docs/PINDAH.md](docs/PINDAH.md).
+Data, kunci, dan alamatnya dibawa dengan `scripts/pindah.mjs`. Langkah lengkapnya, termasuk teks siap salin untuk Claude di komputer baru, ada di [docs/PINDAH.md](docs/PINDAH.md), atau [docs/PINDAH-WINDOWS.md](docs/PINDAH-WINDOWS.md) untuk PC Windows.
 
 ## Memasang di server
 
