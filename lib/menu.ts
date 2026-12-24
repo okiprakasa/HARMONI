@@ -10,8 +10,8 @@ const rincian = (m: Menu): Menu => ({ ...m, juga: [...(m.juga ?? []), "/permohon
 /** Akun selalu bisa dibuka dari nama di kepala halaman. Paling banyak empat pilihan, sesuai spesifikasi bagian 12. */
 export const MENU: Record<Peran, Menu[]> = {
   tu: [rincian(cari), { ke: "/permohonan/baru", nama: "Daftarkan", ikon: "daftar", juga: ["/impor"] }, { ke: "/importir", nama: "Importir", ikon: "importir" }, akun],
-  pelaksana: [rincian({ ke: "/berkas", nama: "Berkas saya", ikon: "berkas" }), { ke: "/cari", nama: "Cari", ikon: "cari" }, { ke: "/pustaka", nama: "Pustaka", ikon: "pustaka" }, tiket],
-  kasi: [rincian({ ke: "/berkas", nama: "Berkas seksi", ikon: "berkas" }), dasbor, tiket, cari],
+  pelaksana: [rincian({ ke: "/berkas", nama: "Berkas saya", ikon: "berkas", juga: ["/topik"] }), { ke: "/cari", nama: "Cari", ikon: "cari" }, { ke: "/pustaka", nama: "Pustaka", ikon: "pustaka" }, tiket],
+  kasi: [rincian({ ke: "/berkas", nama: "Berkas seksi", ikon: "berkas", juga: ["/topik"] }), dasbor, tiket, cari],
   kasubdit: [rincian(dasbor), cari, faq, akun],
   direktur: [rincian(dasbor), cari, faq, akun],
   ptsp: [rincian(cari), { ...tiket, ikon: "surat" }, { ...faq, juga: ["/ringkasan"] }, akun],

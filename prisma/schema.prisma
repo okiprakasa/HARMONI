@@ -104,6 +104,7 @@ model pengguna {
   pesan_tiket     pesan_tiket[]
   piket           piket[]
   catatan_belajar catatan_belajar[]
+  topik           topik[]
 }
 
 model otp {
@@ -230,7 +231,7 @@ model permohonan {
   barang_contoh   barang_contoh?
   dokumen         dokumen[]
   kajian          kajian?
-  mengganti       kajian[]            @relation("pengganti")
+  mengganti       kajian[]          @relation("pengganti")
   rujukan         rujukan_nadine[]
   notifikasi      notifikasi[]
   tiket           tiket[]
@@ -489,8 +490,8 @@ model log_audit {
 }
 
 model kajian {
-  id              String                @id @default(uuid(7)) @db.Uuid
-  permohonan_id   String?               @unique @db.Uuid
+  id              String                   @id @default(uuid(7)) @db.Uuid
+  permohonan_id   String?                  @unique @db.Uuid
   nama_barang     String
   bentuk          String?
   komposisi       String?
@@ -499,7 +500,7 @@ model kajian {
   kemasan         String?
   // Bila tertaut ke permohonan, nomor, tanggal, dan pos dibaca dari permohonannya.
   nomor_pksi      String?
-  tanggal_pksi    DateTime?             @db.Date
+  tanggal_pksi    DateTime?                @db.Date
   pos_tarif       String?
   kumhs           String?
   catatan_pos     String?
@@ -507,23 +508,23 @@ model kajian {
   data_teknis     String?
   titik_kritis    String?
   mudah_keliru    String?
-  diganti_pada    DateTime?             @db.Date
+  diganti_pada    DateTime?                @db.Date
   diganti_alasan  String?
-  pengganti_id    String?               @db.Uuid // peninjauan terbit atas nomor PKSI ini, diisi sendiri untuk lembar arsip
-  tinjau_pada     DateTime?             @db.Date
+  pengganti_id    String?                  @db.Uuid // peninjauan terbit atas nomor PKSI ini, diisi sendiri untuk lembar arsip
+  tinjau_pada     DateTime?                @db.Date
   tinjau_alasan   String?
-  teks_cari       String                @default("")
+  teks_cari       String                   @default("")
   // Disusun PostgreSQL sendiri dari teks_cari, supaya pencarian tidak menyusunnya ulang untuk setiap lembar.
   teks_vektor     Unsupported("tsvector")? @default(dbgenerated("to_tsvector('indonesian'::regconfig, teks_cari)"))
-  ciri            Json                  @default("{}")
-  diperiksa_pada  DateTime?             @db.Timestamptz
-  diperiksa_oleh  String?               @db.Uuid
-  dibuat_oleh     String?               @db.Uuid
-  dibuat_pada     DateTime              @default(now()) @db.Timestamptz
-  diubah_pada     DateTime              @updatedAt @db.Timestamptz
-  dibatalkan_pada DateTime?             @db.Timestamptz
-  permohonan      permohonan?           @relation(fields: [permohonan_id], references: [id])
-  pengganti       permohonan?           @relation("pengganti", fields: [pengganti_id], references: [id])
+  ciri            Json                     @default("{}")
+  diperiksa_pada  DateTime?                @db.Timestamptz
+  diperiksa_oleh  String?                  @db.Uuid
+  dibuat_oleh     String?                  @db.Uuid
+  dibuat_pada     DateTime                 @default(now()) @db.Timestamptz
+  diubah_pada     DateTime                 @updatedAt @db.Timestamptz
+  dibatalkan_pada DateTime?                @db.Timestamptz
+  permohonan      permohonan?              @relation(fields: [permohonan_id], references: [id])
+  pengganti       permohonan?              @relation("pengganti", fields: [pengganti_id], references: [id])
   pos             pos_dipertimbangkan[]
   dokumen         dokumen[]
   tag             tag[]
@@ -623,4 +624,59 @@ model ringkasan {
   disetujui_oleh String?   @db.Uuid
   disetujui_pada DateTime? @db.Timestamptz
   kajian         kajian    @relation(fields: [kajian_id], references: [id])
+}
+
+/// Naskah Nadine tentang satu urusan yang bukan permohonan PKSI. Hanya terlihat pemiliknya, kecuali dibagikan ke Klasbar.
+model topik {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  nama            String // tidak kembar bagi satu pemilik, dijaga indeks di migrasi SQL
+  keterangan      String?
+  pemilik_id      String          @db.Uuid
+  dibagikan       Boolean         @default(false)
+  selesai_pada    DateTime?       @db.Timestamptz
+  dibuat_pada     DateTime        @default(now()) @db.Timestamptz
+  dibatalkan_pada DateTime?       @db.Timestamptz
+  pemilik         pengguna        @relation(fields: [pemilik_id], references: [id])
+  naskah          naskah_topik[]
+  tindak          tindak_lanjut[]
+}
+
+/// Kepala naskahnya saja. Isi suratnya tidak disimpan.
+model naskah_topik {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  topik_id        String          @db.Uuid
+  kunci           String // nomor surat tanpa spasi, atau ID Nadine bila belum bernomor
+  nomor           String?
+  hal             String
+  jenis           String
+  asal            String          @default("masuk") // masuk atau keluar
+  urgensi         String?
+  tanggal         DateTime?       @db.Date // tanggal di daftar Nadine
+  tanggal_surat   DateTime?       @db.Date
+  id_nadine       String[]
+  tag             String[]
+  rujukan         String[]
+  dibaca_pada     DateTime?       @db.Timestamptz
+  dibuat_pada     DateTime        @default(now()) @db.Timestamptz
+  dibatalkan_pada DateTime?       @db.Timestamptz
+  topik           topik           @relation(fields: [topik_id], references: [id])
+  tindak          tindak_lanjut[]
+
+  @@unique([topik_id, kunci])
+}
+
+model tindak_lanjut {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  topik_id        String        @db.Uuid
+  naskah_id       String?       @db.Uuid
+  isi             String
+  pelaku          String?
+  tenggat         DateTime?     @db.Date
+  selesai_pada    DateTime?     @db.Timestamptz
+  dibuat_pada     DateTime      @default(now()) @db.Timestamptz
+  dibatalkan_pada DateTime?     @db.Timestamptz
+  topik           topik         @relation(fields: [topik_id], references: [id])
+  naskah          naskah_topik? @relation(fields: [naskah_id], references: [id])
+
+  @@index([topik_id, tenggat])
 }

@@ -38,6 +38,7 @@ export const PANDUAN: Record<Peran | "publik", Langkah[]> = {
     { ikon: "pilih", judul: "Banyak berkas sekaligus", teks: "Ketuk Pilih beberapa, tandai berkasnya, lalu pindahkan statusnya bersama-sama." },
     { ikon: "isi", judul: "Tidak perlu mengetik nomor surat", teks: "Blok satu halaman daftar di Nadine lalu salin. Di Berkas saya, tekan Ctrl+V (Mac: Cmd+V) atau ketuk Tempel dari Nadine. Yang bukan PKSI dilewati. Di iPhone, ketuk juga tulisan kecil Tempel yang muncul." },
     { ikon: "surat", judul: "Jatuhkan berkas suratnya", teks: "Surat, ND, SHPIB, atau PKSI yang dijatuhkan ke Berkas saya dibaca, dicocokkan, dan ikut tersimpan. Nomor PKSI hanya tertulis di berkasnya, tidak di daftar Nadine." },
+    { ikon: "pilih", judul: "Kumpulkan urusan lain per topik", teks: "Saring daftar di Nadine dengan satu tag, salin, lalu tempel di Topik. Undangan, perubahan jadwal, hasil rapat, dan tindak lanjutnya tersusun menurut waktu.", ke: "/topik" },
     { ikon: "lab", judul: "Barang diuji di lab", teks: "Catat uji lab saat ND dikirim. Hitungan berhenti, lalu berjalan lagi setelah hasil lab dicatat." },
     { ikon: "pustaka", judul: "Cari kajian serupa", teks: "Pustaka menyimpan kajian lama yang bisa dijadikan pembanding.", ke: "/pustaka" },
   ],
@@ -45,6 +46,7 @@ export const PANDUAN: Record<Peran | "publik", Langkah[]> = {
     { ikon: "orang", judul: "Bagikan berkas", teks: "Ketuk Pilih beberapa, tandai berkasnya, lalu bagikan sekaligus. Bisa juga dibagi rata otomatis.", ke: "/berkas" },
     { ikon: "setuju", judul: "Reviu hasil kajian", teks: "Berkas yang naik muncul di daftar. Teruskan ke Direktur atau kembalikan dengan catatan." },
     { ikon: "dasbor", judul: "Pantau batas waktu", teks: "Dasbor menampilkan berkas yang mendekati dan melewati batas.", ke: "/dasbor" },
+    { ikon: "pilih", judul: "Kumpulkan urusan lain per topik", teks: "Naskah Nadine selain PKSI ditempel di Topik menurut tagnya. Topiknya hanya terlihat oleh Anda, kecuali dibagikan.", ke: "/topik" },
     { ikon: "tanya", judul: "Setujui jawaban", teks: "Usulan FAQ dan ringkasan menunggu persetujuan Anda.", ke: "/faq/kelola" },
   ],
   kasubdit: [
@@ -76,6 +78,7 @@ export const PANDUAN: Record<Peran | "publik", Langkah[]> = {
 export const BANTUAN: [string, string, string[]][] = [
   ["/", "Melacak permohonan", ["Isi ID Nadine dan kode verifikasi dari email pendaftaran.", "Ketuk Lacak permohonan. Titik emas menandai posisi sekarang."]],
   ["/berkas", "Daftar berkas", ["Berkas paling mendesak ada di atas.", "Lingkaran berisi sisa hari kerja. Sabtu, Minggu, hari libur, dan waktu di lab tidak dihitung.", "Tombol di setiap berkas adalah langkah berikutnya. Salah ketuk bisa diurungkan.", "Tempel dari Nadine mengisi nomor dan tanggal beberapa berkas sekaligus. Yang bertanda Lengkap tinggal disimpan.", "Berkas surat bisa dijatuhkan di halaman ini, atau dipilih dari jendela Tempel dari Nadine.", "Pilih beberapa memindahkan status banyak berkas bersama-sama."]],
+  ["/topik", "Topik", ["Di Nadine, saring daftar dengan tagnya, blok kartunya, lalu salin. Tekan Ctrl+V di sini, atau ketuk Tempel dari Nadine.", "Centang tag yang mau dijadikan topik. Naskah yang sama tidak tercatat dua kali.", "Buka topiknya, lalu geser laci untuk melihat naskah menurut waktu.", "Baca isi surat mencari tindak lanjut dan surat yang dirujuk. Suratnya tidak disimpan.", "Jangan memakai naskah rahasia atau terbatas. Yang bertanda dibuang sendiri, tetapi gemboknya tidak selalu ikut tersalin."]],
   ["/permohonan", "Rincian permohonan", ["Gambar di atas menunjukkan posisi berkas sekarang. Geser untuk memutarnya.", "Tombol biru adalah langkah berikutnya. Tombol lain dipakai bila ada uji lab, permintaan data, atau penolakan.", "Nomor surat salah ketik bisa diperbaiki dari garis jejak."]],
   ["/permohonan/baru", "Mendaftarkan permohonan", ["Tempel dari Nadine, atau pilih berkas permohonannya, supaya isian terisi sendiri.", "Periksa isian yang ditandai kuning, lalu simpan.", "Hanya empat isian yang wajib. Yang belum diisi tertulis di bilah bawah, dan bisa diketuk."]],
   ["/cari", "Mencari", ["Ketik ID Nadine, perusahaan, barang, atau nomor PKSI.", "Hasil muncul saat Anda mengetik."]],

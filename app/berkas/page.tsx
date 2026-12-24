@@ -5,13 +5,16 @@ import { KartuMulai } from "@/komponen/bantuan";
 import { Cincin, LangkahMini } from "@/komponen/langkah-mini";
 import { Centang, PilihBanyak } from "@/komponen/pilih-banyak";
 import { PindahStatus } from "@/komponen/status";
+import { TabBerkas } from "@/komponen/tab-cari";
 import { kalimatBatas, Tanda } from "@/komponen/tanda";
 import { db } from "@/lib/db";
 import { hitungan, kemendesakan, langkahUntuk, SERTA } from "@/lib/layanan/permohonan";
 import { jumlahUsulanFaq } from "@/lib/layanan/kerja-tu";
 import { ringkasanMenunggu } from "@/lib/layanan/ringkasan";
 import { pelaksanaSeksi } from "@/lib/layanan/seksi";
+import { tindakTerbuka } from "@/lib/layanan/topik";
 import { ambilLibur, ambilPengaturan } from "@/lib/pengaturan";
+import { tandaTenggat } from "@/lib/pustaka/topik";
 import { wajibPeran } from "@/lib/sesi";
 import { KEPUTUSAN } from "@/lib/status";
 import { hariIni, isi } from "@/lib/waktu";
@@ -20,7 +23,7 @@ export const metadata: Metadata = { title: "Berkas" };
 export default async function Berkas() {
   const p = await wajibPeran("pelaksana", "kasi");
   const kasi = p.peran === "kasi";
-  const [libur, berkas, pelaksana, tanpaPksi, { maks_mb }, tiket, faq, ringkasan] = await Promise.all([
+  const [libur, berkas, pelaksana, tanpaPksi, { maks_mb }, tiket, faq, ringkasan, tindak] = await Promise.all([
     ambilLibur(),
     db.permohonan.findMany({
       where: { dibatalkan_pada: null, status: { notIn: ["terbit", "ditolak"] }, ...(kasi ? { OR: [{ seksi: p.seksi }, { seksi: null }] } : { pelaksana_id: p.id }) }, include: SERTA,
@@ -31,20 +34,24 @@ export default async function Berkas() {
     db.tiket.count({ where: { status: "menunggu", ...(kasi ? { naik_pada: { not: null } } : {}) } }),
     kasi ? jumlahUsulanFaq() : 0,
     kasi ? db.ringkasan.count({ where: ringkasanMenunggu }) : 0,
+    tindakTerbuka(p),
   ]);
   const daftar = berkas.map((b) => ({ b, h: hitungan(b, libur), l: langkahUntuk(p, b) })).sort((x, y) => kemendesakan(x.b, x.h) - kemendesakan(y.b, y.h));
   const kelompok = kasi ? [["Belum dibagikan", daftar.filter(({ b }) => !b.pelaksana_id)] as const, ["Sedang dikerjakan", daftar.filter(({ b }) => b.pelaksana_id)] as const] : [["", daftar] as const];
   const butir = daftar.map(({ b, l }) => ({ id: b.id, nama: b.nama_barang, perusahaan: b.importir.nama, id_nadine: b.id_nadine, diterima: isi(b.tanggal_diterima), status: b.status, langkah: l, bisaDibagi: kasi }));
+  const dekat = tindak.filter((t) => tandaTenggat(isi(t.tenggat!), hariIni()).gaya !== "biasa").length;
   return (
     <div className="tumpuk">
+      <TabBerkas kini="/berkas" />
       <KartuMulai />
       <div className="rapat">
         <h1>{kasi ? "Berkas seksi" : "Berkas saya"}</h1>
         <p className="redup">{daftar.length ? `${daftar.length} berkas belum selesai. Yang paling mendesak ada di atas.` : "Tidak ada berkas yang perlu ditindaklanjuti."}{daftar.length > 0 && <span className="hanya-komputer"> Salinan Nadine bisa langsung ditempel dengan Ctrl+V, dan berkas surat bisa dijatuhkan di halaman ini.</span>}</p>
-        {tiket + faq + ringkasan > 0 && <ul className="baris tautan">
+        {tiket + faq + ringkasan + dekat > 0 && <ul className="baris tautan">
           {tiket > 0 && <li><Link href="/tiket">{tiket} pertanyaan PTSP {kasi ? "lewat target" : "menunggu jawaban"}</Link></li>}
           {faq > 0 && <li><Link href="/faq/kelola">{faq} usulan FAQ menunggu persetujuan</Link></li>}
           {ringkasan > 0 && <li><Link href="/pustaka/ringkasan">{ringkasan} ringkasan menunggu persetujuan</Link></li>}
+          {dekat > 0 && <li><Link href="/topik">{dekat} tindak lanjut topik dekat atau lewat tenggat</Link></li>}
         </ul>}
       </div>
       <PilihBanyak butir={butir} pelaksana={pelaksana} hariIni={hariIni()}>

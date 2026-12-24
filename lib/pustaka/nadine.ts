@@ -33,7 +33,7 @@ const KEPALA = /^(tindak lanjut naskah dinas|nama|kementerian\/?\s*lembaga|tangg
 const STATUS_NADINE = /^(diarsipkan|didisposisikan|disposisi|diteruskan|ditindaklanjuti|dibaca|belum(?:\s\S+)?|sudah(?:\s\S+)?|selesai|proses|diproses|dalam proses|baru|terkirim|diterima|menunggu(?:\s\S+)?)$/i;
 const EKOR_STATUS = /^(.+?)\s+(diarsipkan|didisposisikan|diteruskan|ditindaklanjuti|dibaca|belum dibaca|sudah dibaca|selesai|diproses|dalam proses|terkirim)$/i;
 
-const barisTeks = (teks: string) => teks.split(/[\n\r\t]+/).map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+export const barisTeks = (teks: string) => teks.split(/[\n\r\t]+/).map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
 /** Nilai di bawah setiap label, sampai label berikutnya. Label yang tidak dikenal ikut menjadi nilai, jadi daftarnya harus lengkap. */
 function pasangan(baris: string[], label: RegExp): [string, string][] {
   const hasil: [string, string[]][] = [];
@@ -133,7 +133,7 @@ export function uraiHal(hal: string): { perusahaan: string | null; barang: strin
   return { perusahaan: m?.[1]?.trim() ?? null, barang: m?.[2]?.trim() ?? null };
 }
 /** "23 Des" di daftar Nadine tidak bertahun. Tahunnya dianggap yang terakhir sudah lewat. */
-const tanggalDekat = (teks: string, hariIni?: string) => {
+export const tanggalDekat = (teks: string, hariIni?: string) => {
   const tahun = hariIni?.slice(0, 4), t = cariTanggal(teks, tahun);
   return t && hariIni && t > hariIni ? cariTanggal(teks, String(Number(tahun) - 1)) : t;
 };

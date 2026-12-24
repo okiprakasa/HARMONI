@@ -5,9 +5,11 @@ import { kajianDariPermohonan, simpanKajian, skemaKajian, ubahKeadaan } from "@/
 import { putuskanRingkasan, sidikRingkasan, simpanRingkasan, skemaRingkasan } from "@/lib/layanan/ringkasan";
 import { simpanCatatan, simpanRujukan, skemaCatatan, skemaRujukan } from "@/lib/layanan/sumber";
 import { buatTiket, balasTiket } from "@/lib/layanan/tiket";
-import { hariKerjaMulai, tambahHariKerja } from "@/lib/hari-kerja";
+import { aturTopik, simpanIsi, skemaIsi, skemaTempel, tempelTopik } from "@/lib/layanan/topik";
+import { hariKerjaMulai, tambahHariKalender, tambahHariKerja } from "@/lib/hari-kerja";
 import { ambilLibur } from "@/lib/pengaturan";
 import { skemaPermohonan, skemaStatus } from "@/lib/layanan/skema";
+import { jenisNaskah } from "@/lib/pustaka/topik";
 import type { Peran } from "@/lib/generated/prisma/enums";
 import type { Status } from "@/lib/status";
 import type { PenggunaSesi } from "@/lib/sesi";
@@ -126,5 +128,20 @@ await transaksi((k) => simpanCatatan(k, null, skemaCatatan.parse({ judul: "Membe
 const ringkas = skemaRingkasan.parse({ jenis_barang: "Minuman dasar berbahan susu skim dan lemak nabati", pos: "1901.90", alasan: "Lemak susunya sudah diganti lemak nabati, sehingga barang bukan lagi susu dari Bab 4." });
 await transaksi((k) => simpanRingkasan(k, susu, ringkas, orang.pelaksana1!));
 await transaksi((k) => putuskanRingkasan(k, susu, { setuju: true, sidik: sidikRingkasan(ringkas) }, orang.kasi1!));
+// Topik: naskah di luar permohonan PKSI. Nama tag, nomor, dan halnya fiktif.
+const mundur = (n: number) => tambahHariKalender(hariIni(), n);
+const kepala = (nomor: string | null, hal: string, hari: number, id_nadine: string, lain: object = {}) => ({ nomor, hal, jenis: jenisNaskah(hal), asal: "masuk", urgensi: "Biasa", tanggal: mundur(hari), id_nadine, tag: ["TOPIK_A"], ...lain });
+const topikContoh = await transaksi((k) => tempelTopik(k, skemaTempel.parse({ kelompok: [
+  { nama: "TOPIK_A", naskah: [
+    kepala("S-CTH-201/2026", "Permintaan masukan atas rancangan aturan pupuk contoh", -40, "91000001", { urgensi: "Segera" }), kepala("ND-CTH-202/2026", "Tanggapan atas permintaan masukan rancangan aturan pupuk contoh", -36, "91000002", { asal: "keluar" }),
+    kepala("UND-CTH-203/2026", "Undangan rapat klasifikasi pupuk contoh", -21, "91000003"), kepala("UND-CTH-204/2026", "Perubahan jadwal rapat klasifikasi pupuk contoh", -18, "91000004", { urgensi: "Sangat Segera" }),
+    kepala("ND-CTH-205/2026", "Hasil rapat klasifikasi pupuk contoh", -9, "91000005", { urgensi: "Segera" }), kepala(null, "Konsep tanggapan data pupuk contoh", -1, "91000006", { asal: "keluar" }),
+  ] },
+  { nama: "TOPIK_B", naskah: [kepala("UND-CTH-301/2026", "Undangan sosialisasi aplikasi contoh", -5, "91000007", { tag: ["TOPIK_B"] })] },
+] }), orang.pelaksana1!)).then(() => db.topik.findFirstOrThrow({ where: { nama: "TOPIK_A" }, include: { naskah: true } }));
+await transaksi((k) => simpanIsi(k, topikContoh.id, skemaIsi.parse({ naskah_id: topikContoh.naskah.find((n) => n.nomor === "ND-CTH-205/2026")!.id, rujukan: ["UND-CTH-203/2026", "S-CTH-199/2026"], tindak: [
+  { isi: "Menyampaikan data komposisi pupuk contoh", pelaku: "Direktorat Contoh Satu", tenggat: mundur(2) }, { isi: "Menguji ulang barang contoh", pelaku: "Balai Contoh", tenggat: mundur(14) }, { isi: "Menyusun tabel perbandingan pos tarif", pelaku: "Seksi Contoh I" },
+] }), orang.pelaksana1!));
+await transaksi((k) => aturTopik(k, topikContoh.id, { dibagikan: true }, orang.pelaksana1!));
 console.log("Data contoh dibuat. Akun masuk: tu, pelaksana1, kasi1, kasubdit, direktur, ptsp, admin, semuanya @contoh.go.id. Importir: importir1 dan importir2 @perusahaan.contoh");
 await db.$disconnect();

@@ -17,7 +17,7 @@ Versi yang bisa disunting: [arsitektur.pptx](arsitektur.pptx).
 | Pihak | Kegunaan |
 |---|---|
 | TU | Mendaftarkan permohonan, mencatat berkas fisik dan barang contoh |
-| Pelaksana | Memperbarui status, mengunggah dokumen, menulis kajian, menjawab tiket |
+| Pelaksana | Memperbarui status, mengunggah dokumen, menulis kajian, menjawab tiket, mengumpulkan naskah lain per topik |
 | Kasi, Kasubdit, Direktur | Membagi berkas, menyetujui, melihat dasbor |
 | Petugas PTSP | Mencari status, membaca FAQ dan ringkasan, membuat tiket |
 | Importir | Melihat permohonannya sendiri, mengunggah data yang diminta, mengunduh PKSI |
@@ -30,6 +30,10 @@ Versi yang bisa disunting: [arsitektur.pptx](arsitektur.pptx).
 3. Kasi membagikan berkas ke pelaksana, lalu pelaksana memindahkan statusnya sampai keputusan terbit atau ditolak. Uji lab dan permintaan data hanya muncul bila memang terjadi, dan penolakan bisa dicatat langsung selama penelitian.
 4. Aplikasi menghitung hari kerja dan mengingatkan pegawai saat batas mendekat.
 5. Hasilnya bisa menjadi lembar kajian di pustaka, lengkap dengan pos yang tidak dipilih dan alasannya.
+
+## Topik di luar permohonan
+
+Naskah Nadine yang bukan permohonan PKSI, misalnya undangan, hasil rapat, dan permintaan masukan, dikumpulkan menurut tagnya. Aplikasi menggabungkan naskah yang sama, menandai undangan yang jadwalnya berubah, dan mengusulkan tindak lanjut dari isi surat. Yang disimpan hanya kepala naskah dan tindak lanjutnya. Naskah bertanda rahasia atau terbatas dibuang. Topik hanya terlihat pemiliknya, kecuali dibagikan ke Klasbar.
 
 ## Bagian aplikasi
 

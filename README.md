@@ -28,6 +28,7 @@ HARMONI melacak permohonan Penetapan Klasifikasi Sebelum Impor (PKSI) menurut PM
 - **Sedikit mengetik.** Satu halaman naskah Nadine bisa ditempel sekaligus, dan formulir atau surat yang dijatuhkan ke layar dibaca untuk mengisi datanya. Isian otomatis selalu diperiksa sebelum disimpan.
 - **Tanya analis.** Pertanyaan dari PTSP masuk ke analis yang piket, dan jawabannya bisa dijadikan FAQ.
 - **Akun importir.** Importir melihat permohonannya sendiri, mengunggah data yang diminta, dan mengunduh PKSI.
+- **Topik.** Naskah Nadine di luar PKSI dikumpulkan menurut tagnya, disusun menurut waktu, dan dilengkapi tindak lanjut bertenggat. Hanya terlihat pemiliknya, kecuali dibagikan.
 - **Pustaka.** Kajian mencatat pos yang dipilih dan tidak dipilih beserta alasannya. Kajian serupa ditampilkan dengan alasan kemiripannya.
 
 Gambaran sistem, pihak yang memakai, dan alur kerjanya ada di [docs/SISTEM.md](docs/SISTEM.md).

@@ -5,3 +5,9 @@ export const TabCari = ({ kini }: { kini: "/cari" | "/pustaka" }) => (
     {([["/cari", "Permohonan"], ["/pustaka", "Pustaka"]] as const).map(([ke, nama]) => <Link key={ke} href={ke} aria-current={ke === kini ? "page" : undefined}>{nama}</Link>)}
   </nav>
 );
+/** Pekerjaan analis: permohonan PKSI, dan urusan lain yang naskahnya dikumpulkan per topik. */
+export const TabBerkas = ({ kini }: { kini: "/berkas" | "/topik" }) => (
+  <nav className="tab" aria-label="Pekerjaan">
+    {([["/berkas", "Permohonan PKSI"], ["/topik", "Topik"]] as const).map(([ke, nama]) => <Link key={ke} href={ke} aria-current={ke === kini ? "page" : undefined}>{nama}</Link>)}
+  </nav>
+);
