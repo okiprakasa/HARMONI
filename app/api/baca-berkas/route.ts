@@ -30,12 +30,12 @@ export async function POST(req: Request) {
       const { isi, mime } = await periksaBerkas(berkas);
       const aman = await pindai(isi).catch(() => { throw new Galat("Pemindai antivirus belum siap, jadi berkas belum bisa dibaca. Isi sendiri dulu, atau coba lagi nanti.", 503); });
       if (aman !== "bersih") throw new Galat("Berkas ini ditahan karena terdeteksi berbahaya. Jangan dibuka, dan laporkan ke pengelola server.", 422);
-      const { teks, ocr } = await bacaTeks(isi, mime, untuk === "topik" ? HALAMAN_TOPIK : HALAMAN).catch(() => { throw new Galat("Isi berkas tidak terbaca. Coba berkas lain, atau isi sendiri.", 422); });
+      const { teks, ocr, terpotong } = await bacaTeks(isi, mime, untuk === "topik" ? HALAMAN_TOPIK : HALAMAN).catch(() => { throw new Galat("Isi berkas tidak terbaca. Coba berkas lain, atau isi sendiri.", 422); });
       if (untuk === "topik") {
         if (p.peran === "tu") throw new Galat("Peran Anda tidak berhak melakukan tindakan ini.", 403);
         const n = bacaIsiNaskah(teks);
         if (n.tertutup) throw new Galat("Naskah ini bersifat rahasia atau terbatas, jadi isinya tidak dibaca dan tidak disimpan.", 422);
-        return Response.json({ isi: bacaSurat(teks), naskah: n, ocr });
+        return Response.json({ isi: bacaSurat(teks), naskah: n, ocr, terpotong });
       }
       return Response.json({ isi: untuk === "permohonan" ? bacaPermohonan(teks) : bacaSurat(teks), ocr });
     } finally {

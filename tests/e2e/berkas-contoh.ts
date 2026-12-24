@@ -19,13 +19,22 @@ export function zip(berkas: [string, string][]): Buffer {
 }
 export const docx = (baris: string[]) => zip([["word/document.xml", `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${baris.map((b) => `<w:p><w:r><w:t>${aman(b)}</w:t></w:r></w:p>`).join("")}</w:body></w:document>`]]);
 
+/** PDF tanpa teks, seperti hasil pindai yang kosong. */
+export function pdfPindai(halaman: number): Buffer {
+  const anak = Array.from({ length: halaman }, (_, i) => `${i + 3} 0 R`).join(" ");
+  const objek = ["<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Kids[${anak}]/Count ${halaman}>>`, ...Array.from({ length: halaman }, () => "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>")];
+  return susunPdf(objek);
+}
 /** PDF satu halaman dengan teks yang bisa dipilih. */
 export function pdf(baris: string[]): Buffer {
   const alir = `BT /F1 11 Tf 50 780 Td 16 TL ${baris.map((b) => `(${b.replace(/[()\\]/g, "\\$&")}) Tj T*`).join(" ")} ET`;
   const objek = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>", `<</Length ${alir.length}>>stream\n${alir}\nendstream`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  return susunPdf(objek);
+}
+function susunPdf(objek: string[]): Buffer {
   let isi = "%PDF-1.4\n";
   const letak = objek.map((o, i) => { const l = isi.length; isi += `${i + 1} 0 obj${o}endobj\n`; return l; });
   const x = isi.length;
-  isi += `xref\n0 6\n0000000000 65535 f \n${letak.map((l) => `${String(l).padStart(10, "0")} 00000 n \n`).join("")}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+  isi += `xref\n0 ${objek.length + 1}\n0000000000 65535 f \n${letak.map((l) => `${String(l).padStart(10, "0")} 00000 n \n`).join("")}trailer<</Size ${objek.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
   return Buffer.from(isi, "latin1");
 }

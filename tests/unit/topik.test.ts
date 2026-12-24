@@ -27,10 +27,36 @@ describe("kartu Nadine untuk Topik", () => {
   });
   it("naskah rahasia dan terbatas dibuang beserta tagnya, dalam semua bentuk tandanya", () => {
     const teks = kartu("R-1/CTH/2026", "Rahasia", "20 Des", "Hal yang tidak boleh terbaca", "70000021", "TAG_RAHASIA") + kartu("ND-3/CTH/2026", "Segera", "20 Des", "Hal terbatas\nTerbatas", "70000022", "TAG_TERBATAS")
-      + kartu("lock\nND-4/CTH/2026", "Biasa", "20 Des", "Hal bergembok\nlock", "70000023", "TAG_GEMBOK") + kartu("ND-5/CTH/2026", "Biasa", "20 Des", "Hal terbuka", "70000024", "TOPIK_A") + kartu("R-2/CTH/2026 Sangat Rahasia", "Segera", "20 Des", "Hal lain", "70000025");
+      + kartu("lock\nND-4/CTH/2026", "Biasa", "20 Des", "Hal bergembok", "70000023", "TAG_GEMBOK") + kartu("ND-5/CTH/2026", "Biasa", "20 Des", "Hal terbuka", "70000024", "TOPIK_A") + kartu("R-2/CTH/2026 Sangat Rahasia", "Segera", "20 Des", "Hal lain", "70000025");
     const h = bacaKartu(teks, HARI);
     expect(h.kartu.map((x) => [x.hal, x.tag])).toEqual([["Hal terbuka", ["TOPIK_A"]]]);
     expect(h.tertutup).toBe(4);
+  });
+  it.each([
+    ["di atas nomor", ["lock", "ND-4/CTH/2026", "Biasa"]], ["di antara nomor dan urgensi", ["ND-4/CTH/2026", "lock", "Biasa"]], ["sesudah urgensi", ["ND-4/CTH/2026", "Biasa", "lock_outline"]],
+    ["sebaris di depan nomor", ["lock ND-4/CTH/2026", "Biasa"]], ["sebaris di belakang nomor", ["ND-4/CTH/2026 lock", "Biasa"]], ["menempel di nomor", ["lockND-4/CTH/2026 Biasa"]],
+    ["berupa kata di atas nomor", ["Rahasia", "ND-4/CTH/2026", "Biasa"]], ["pada naskah belum bernomor", ["Terbatas", "-", "Biasa"]], ["sebaris di depan urgensi", ["ND-4/CTH/2026", "lock Biasa"]], ["sebaris di belakang urgensi", ["ND-4/CTH/2026", "Biasa lock"]], ["berupa kata di depan urgensi", ["ND-4/CTH/2026", "Rahasia Biasa"]],
+    ["berupa kata di belakang urgensi", ["-", "Biasa Terbatas"]], ["di baris tanggal", ["ND-4/CTH/2026", "Biasa"], "20 Des lock"], ["berupa kata di baris tanggal", ["ND-4/CTH/2026", "Biasa"], "20 Des Rahasia"], ["di ujung hal", ["ND-4/CTH/2026", "Biasa"], "20 Des", "Hal bergembok lock_outline"],
+    ["terpisah baris lain", ["lock", "Unit Contoh", "ND-4/CTH/2026", "Biasa"]],
+  ])("naskah bertanda tertutup %s dibuang, dan tidak meninggalkan jejak di kartu sebelumnya", (_, kepala, tanggal = "20 Des", hal = "Hal bergembok") => {
+    const tutup = [...kepala, tanggal, hal, "Subdirektorat Contoh", "ID: 70000062", "content_copy", "TagND:", "TAG_GEMBOK", ""].join("\n"), buka = kartu("ND-1/CTH/2026", "Biasa", "20 Des", "Hal terbuka", "70000061", "TOPIK_A");
+    const sesudah = kartu("ND-7/CTH/2026", "Biasa", "19 Des", "Hal berikutnya", "70000063", "TOPIK_B");
+    const h = bacaKartu(buka + tutup + sesudah, HARI);
+    expect(h.tertutup).toBe(1);
+    expect(h.kartu.map((x) => [x.nomor, x.hal])).toEqual([["ND-1/CTH/2026", "Hal terbuka"], ["ND-7/CTH/2026", "Hal berikutnya"]]);
+    expect(JSON.stringify(h.kartu)).not.toMatch(/ND-4|lock|gembok|rahasia|terbatas/i);
+    expect(bacaKartu(tutup, HARI)).toMatchObject({ kartu: [], tertutup: 1 });
+  });
+  it("hal dan tag yang hanya mirip tanda rahasia tidak ikut dibuang", () => {
+    const hal = ["Terbatas pada barang contoh", "Rahasia dagang contoh", "Undangan rapat terbatas", "Lockdown pelabuhan contoh", "Data padlock"], tag = ["Impor Terbatas", "Lockset", "padlock"];
+    const h = bacaKartu(hal.map((x, i) => kartu(`ND-${i + 1}/CTH/2026`, "Biasa", "20 Des", x, `7000008${i}`, ...tag)).join(""), HARI);
+    expect(h.kartu.map((x) => [x.hal, x.tag])).toEqual(hal.map((x) => [x, tag]));
+    expect(h.tertutup).toBe(0);
+  });
+  it("gembok di antara ID dan tag membuang kartu pemilik tag itu", () => {
+    const h = bacaKartu(kartu("ND-1/CTH/2026", "Biasa", "20 Des", "Hal bergembok", "70000071", "TOPIK_A").replace("TagND:", "lock\nTagND:") + kartu("ND-2/CTH/2026", "Biasa", "19 Des", "Hal terbuka", "70000072", "TOPIK_A"), HARI);
+    expect(h.kartu.map((x) => x.hal)).toEqual(["Hal terbuka"]);
+    expect(h.tertutup).toBe(1);
   });
   it("satu surat lewat dua disposisi menjadi satu naskah, dan tagnya digabung", () => {
     const { kartu: k } = bacaKartu(kartu("ND-9/CTH/2026", "Biasa", "21 Des", "Hasil rapat contoh", "70000031", "TOPIK_A") + kartu("ND-9/CTH/2026", "Biasa", "20 Des", "Hasil rapat contoh", "70000032", "TOPIK_B"), HARI);

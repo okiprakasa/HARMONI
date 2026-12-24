@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pdf } from "./berkas-contoh";
+import { pdf, pdfPindai } from "./berkas-contoh";
 import { db, idBaru, kirim, masuk } from "./bantu";
 
 /** Susunan kartu di daftar Nadine dengan isi fiktif. */
@@ -80,6 +80,14 @@ test("isi surat menjadi tindak lanjut setelah diperiksa, dan surat rahasia ditol
   await expect(page.getByRole("heading", { name: "Dirujuk, tetapi belum ada di topik ini (1)" })).toBeVisible();
   expect((await db.naskah_topik.findFirstOrThrow({ where: { topik_id: id, nomor } })).rujukan).toEqual([`UND-${u}/CTH/2026`]);
 
+  // Surat yang sama dibaca lagi: diberi tahu, dan tindak lanjut yang sudah tercatat tidak digandakan.
+  await page.getByRole("button", { name: "Baca isi surat" }).click();
+  await pilih(surat("Segera"));
+  await expect(d.getByText("Isi naskah ini sudah pernah dicatat.")).toBeVisible({ timeout: 30_000 });
+  await d.getByRole("checkbox", { name: "Simpan tindak lanjut 2" }).uncheck();
+  await d.getByRole("button", { name: "Simpan isi naskah" }).click();
+  await expect(page.getByText("Tidak ada tindak lanjut baru. 1 sudah tercatat sebelumnya.")).toBeVisible();
+
   const tindak = async () => (await db.tindak_lanjut.findMany({ where: { topik_id: id } })).map((t) => Boolean(t.selesai_pada));
   await page.getByRole("checkbox", { name: /^Selesai: Menyampaikan data kakao/ }).click();
   await expect(page.getByText("Semua tindak lanjut sudah selesai.")).toBeVisible();
@@ -95,4 +103,18 @@ test("isi surat menjadi tindak lanjut setelah diperiksa, dan surat rahasia ditol
   await expect(page.locator(".laci-lembar.dipilih")).toHaveCount(1);
   await page.getByRole("button", { name: "Lebih baru" }).click();
   await expect(geser).toHaveAttribute("aria-valuetext", /Hasil rapat contoh/);
+});
+
+test("hasil pindai yang panjang memberi tahu halaman yang tidak dibaca", async ({ page, context }) => {
+  await masuk(context, "pelaksana3");
+  const { id } = await (await kirim(page.request, "/api/topik", { nama: `Pindai ${idBaru().slice(-6)}` })).json();
+  await page.goto(`/topik/${id}`);
+  await siapMenerima(page);
+  const d = page.getByRole("dialog", { name: "Baca isi surat" }), pilih = (n: number) => d.locator('input[type="file"]').setInputFiles({ name: "pindai.pdf", mimeType: "application/pdf", buffer: pdfPindai(n) });
+  await page.getByRole("button", { name: "Baca isi surat" }).click();
+  await pilih(10);
+  await expect(d.getByText("Hanya 8 dari 10 halaman yang dibaca.")).toBeVisible({ timeout: 40_000 });
+  await pilih(1);
+  await expect(d.getByText("Berkas ini hasil pindai")).toBeVisible({ timeout: 30_000 });
+  await expect(d.getByText("halaman yang dibaca")).toHaveCount(0);
 });

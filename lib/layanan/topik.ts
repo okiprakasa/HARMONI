@@ -129,14 +129,18 @@ export async function tarikNaskah(k: Koneksi, id: string, naskah_id: string, p: 
   await k.naskah_topik.update({ where: { id: naskah_id }, data: { dibatalkan_pada: new Date() } });
   await catatAudit(k, p, "Mengeluarkan naskah dari topik", "topik", id, null, { naskah_id });
 }
-/** Hasil bacaan isi surat yang sudah diperiksa pengguna. Suratnya sendiri tidak disimpan. */
+const kunciTindak = (t: { isi: string; pelaku: string | null; tenggat: Date | null }) => JSON.stringify([t.isi, t.pelaku ?? ""].map((s) => s.toLowerCase().replace(/\s+/g, " ").trim()).concat(t.tenggat?.toISOString().slice(0, 10) ?? ""));
+/** Hasil bacaan isi surat yang sudah diperiksa pengguna. Suratnya sendiri tidak disimpan, dan tindak lanjut yang sudah tercatat tidak digandakan. */
 export async function simpanIsi(k: Koneksi, id: string, d: z.output<typeof skemaIsi>, p: PenggunaSesi) {
   await kunciTopik(k, id, p);
   if (!d.naskah_id) await masukkan(k, id, [d.naskah!]);
   const n = d.naskah_id ? await naskahMilik(k, id, d.naskah_id) : await k.naskah_topik.findFirstOrThrow({ where: { topik_id: id, ...HIDUP, OR: [{ kunci: kunciNaskah(d.naskah!.nomor, d.naskah!.id_nadine) }, ...(d.naskah!.id_nadine ? [{ id_nadine: { has: d.naskah!.id_nadine } }] : [])] } });
   await k.naskah_topik.update({ where: { id: n.id }, data: { rujukan: satukan(n.rujukan, d.rujukan.map((r) => r.toUpperCase())), dibaca_pada: new Date(), ...(d.tanggal_surat && { tanggal_surat: keDate(d.tanggal_surat) }) } });
-  await k.tindak_lanjut.createMany({ data: d.tindak.map((t) => ({ ...t, tenggat: t.tenggat ? keDate(t.tenggat) : null, topik_id: id, naskah_id: n.id })) });
-  await catatAudit(k, p, "Mencatat isi naskah di topik", "topik", id, null, { naskah_id: n.id, rujukan: d.rujukan.length, tindak_lanjut: d.tindak.length });
+  const ada = new Set((await k.tindak_lanjut.findMany({ where: { naskah_id: n.id, ...HIDUP } })).map(kunciTindak));
+  const baru = d.tindak.map((t) => ({ ...t, tenggat: t.tenggat ? keDate(t.tenggat) : null, topik_id: id, naskah_id: n.id })).filter((t) => { const x = kunciTindak(t); return !ada.has(x) && ada.add(x); });
+  await k.tindak_lanjut.createMany({ data: baru });
+  await catatAudit(k, p, "Mencatat isi naskah di topik", "topik", id, null, { naskah_id: n.id, rujukan: d.rujukan.length, tindak_lanjut: baru.length });
+  return { baru: baru.length, sudah: d.tindak.length - baru.length };
 }
 export async function tambahTindak(k: Koneksi, id: string, d: z.output<typeof skemaTindak>, p: PenggunaSesi) {
   await kunciTopik(k, id, p);

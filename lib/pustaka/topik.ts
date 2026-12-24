@@ -32,6 +32,13 @@ const KEPALA = new RegExp(String.raw`^(?:(-|(?=.*\d)(?=.*/)\S.{2,99}?)\s+)?(${TI
 /** Tanda gembok Nadine kadang ikut tersalin sebagai nama ikonnya. */
 const TERTUTUP = /^(?:(?:sangat\s+)?rahasia|terbatas|konfidensial|lock(?:_\w+)?|enhanced_encryption)$/i;
 const TERTUTUP_DI_KEPALA = /(?:^|\s)(?:(?:sangat\s+)?rahasia|terbatas|konfidensial)$/i;
+const TERTUTUP_DI_DEPAN = /^(?:(?:(?:sangat\s+)?rahasia|terbatas|konfidensial)\s)/i;
+/** Nama ikon gembok di awal atau ujung baris, dan kata rahasia yang sebaris dengan urgensinya, dijadikan baris sendiri. */
+const SEBARIS: [RegExp, string][] = [
+  [/^(lock(?:_[a-z_]+)?|enhanced_encryption)(?=[\sA-Z\d-])\s*/, "$1\n"], [/(?<=[\s\d])\s*(lock(?:_[a-z_]+)?|enhanced_encryption)$/, "\n$1"],
+  [new RegExp(String.raw`^((?:sangat\s+)?rahasia|terbatas|konfidensial)\s+(${TINGKAT})$`, "i"), "$1\n$2"], [new RegExp(String.raw`^(${TINGKAT})\s+((?:sangat\s+)?rahasia|terbatas|konfidensial)$`, "i"), "$1\n$2"],
+];
+const barisKartu = (teks: string) => barisTeks(teks).flatMap((b) => barisTeks(SEBARIS.reduce((s, [p, g]) => s.replace(p, g), b)));
 const BUKAN_ISI = /^(?:content_copy|none|article|selengkapnya|\d{1,3}|check_box\w*|star\w*|more_vert)$/i;
 const NOMOR_KARTU = /^(?=.*\d)(?=.*\/)[A-Z0-9][A-Z0-9 ./()_-]{3,99}$/i;
 const POTONG = /\s*(?:\.{3}|…)\s*(?:selengkapnya)?$/i;
@@ -50,7 +57,7 @@ export function bacaKartu(teks: string, hariIni: string, asal: AsalNaskah = "mas
   // Pada kartu yang dibuang, tagnya ikut dibuang.
   let kini: KartuNaskah | null = null;
   for (const [i, m] of [...id, null].entries()) {
-    const baris = barisTeks(teks.slice(lewat, m?.index).replace(/content_copy/g, "\n")).filter((b) => !BUKAN_ISI.test(b));
+    const baris = barisKartu(teks.slice(lewat, m?.index).replace(/content_copy/g, "\n")).filter((b) => !BUKAN_ISI.test(b));
     lewat = m ? m.index + m[0].length : teks.length;
     // Tag bisa saja bernama "Penting" atau "Segera", jadi kepala kartu dikenali dari tanggal di bawahnya.
     const bertanggal = (k: number) => { const b = baris[k + 1]; return Boolean(b && b.length <= 24 && cariTanggal(b, "2024")); };
@@ -58,18 +65,28 @@ export function bacaKartu(teks: string, hariIni: string, asal: AsalNaskah = "mas
     const k = m ? (tingkat.findLast(bertanggal) ?? tingkat.at(-1) ?? baris.findLastIndex((b, j) => NOMOR_KARTU.test(b) && bertanggal(j))) : baris.length;
     const kepala = KEPALA.exec(baris[k] ?? ""), sendiri = Boolean(kepala && !kepala[1]) || TERTUTUP.test(baris[k] ?? "");
     const adaNomor = m !== null && sendiri && k > 0 && (NOMOR_KARTU.test(baris[k - 1]!) || baris[k - 1] === "-");
-    const awal = Math.max(0, k - (adaNomor ? 1 : 0));
-
-    const letakTag = i ? baris.slice(0, awal).findIndex((b) => /^tagnd\b/i.test(b)) : -1;
+    const letakTag = i ? baris.slice(0, Math.max(0, k)).findIndex((b) => /^tagnd\b/i.test(b)) : -1;
+    // Tanda gembok bisa tersalin di atas nomor atau di antara nomor dan urgensi, jadi kepala kartu ditelusuri ke atas.
+    let awal = Math.max(0, k), cariNomor = m !== null && sendiri;
+    for (; m && awal > letakTag + 1; awal--) {
+      const b = baris[awal - 1]!;
+      if (TERTUTUP.test(b)) continue;
+      if (cariNomor && (NOMOR_KARTU.test(b) || b === "-")) cariNomor = false;
+      else if (!(cariNomor && TERTUTUP.test(baris[k]!) && KEPALA.test(b))) break;
+    }
+    // Gembok sebelum tag, atau tepat sesudah ID terakhir, milik kartu sebelumnya.
+    if (kini && (letakTag >= 0 ? baris.slice(0, letakTag).some((b) => TERTUTUP.test(b)) : !m && TERTUTUP.test(baris[0] ?? ""))) { kartu.pop(); kini = null; tertutup++; }
+    // Tag bernama sama dengan tanda rahasia tidak bisa dibedakan dari gembok kartu berikutnya, jadi dianggap gembok.
+    const gembok = baris.findIndex((b, j) => j > letakTag && TERTUTUP.test(b));
     if (letakTag >= 0) {
-      const sisa = [baris[letakTag]!.replace(/^tagnd\s*:?\s*/i, ""), ...baris.slice(letakTag + 1, awal)].filter(Boolean);
+      const akhir = gembok < 0 ? awal : Math.min(awal, gembok), sisa = [baris[letakTag]!.replace(/^tagnd\s*:?\s*/i, ""), ...baris.slice(letakTag + 1, akhir)].filter(Boolean);
       const lebih = sisa.findIndex((b) => /^\+\s*\d+\s*lainnya$/i.test(b)), tag = (lebih < 0 ? sisa : sisa.slice(0, lebih)).filter((b) => b.length <= 60).slice(0, 12);
       if (kini) { kini.tag = [...new Set(tag)]; if (lebih >= 0) tagTersisa++; }
     }
     kini = null;
     if (!m || k < 0) continue;
     // Tanda rahasia dicari di seluruh kartunya sendiri, bukan hanya di baris urgensinya.
-    if (baris.slice(awal).some((b, j) => TERTUTUP.test(b) || (j <= k - awal && TERTUTUP_DI_KEPALA.test(b)))) { tertutup++; continue; }
+    if (gembok >= 0 || baris.slice(awal, k + (bertanggal(k) ? 2 : 1)).some((b) => TERTUTUP_DI_KEPALA.test(b) || TERTUTUP_DI_DEPAN.test(b))) { tertutup++; continue; }
     const calon = adaNomor ? baris[k - 1]! : (kepala?.[1] ?? (kepala ? "" : baris[k]!)), nomor = calon && calon !== "-" ? calon.toUpperCase() : null;
     const isi = baris.slice(k + 1), tgl = bertanggal(k) ? isi.shift()! : "";
     if (isi.length > 1) isi.pop(); // baris terakhir sebelum ID selalu nama unit pengirimnya

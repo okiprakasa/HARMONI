@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { Terpotong } from "@/lib/pustaka/baca-berkas";
 import { bacaSurat } from "@/lib/pustaka/formulir";
 import { bacaIsiNaskah, bacaKartu, JENIS_NASKAH, jenisNaskah, kelompokTag, kunciNaskah, rapiTag, type AsalNaskah, type IsiNaskah, type JenisNaskah, type UsulTindak } from "@/lib/pustaka/topik";
 import { tglPanjang, tglPendek } from "@/lib/waktu";
@@ -84,8 +85,8 @@ export function TempelTopik({ topik, milik = [], hariIni, utama }: { topik?: { i
   );
 }
 
-type Ada = { id: string; kunci: string; nomor: string | null; hal: string };
-type Hasil = { nomor: string | null; hal: string | null; tanggal: string | null; ocr: boolean; rujukan: { nomor: string; ikut: boolean }[]; tindak: (UsulTindak & { ikut: boolean })[] };
+type Ada = { id: string; kunci: string; nomor: string | null; hal: string; dibaca: boolean };
+type Hasil = { nomor: string | null; hal: string | null; tanggal: string | null; ocr: boolean; terpotong?: Terpotong; rujukan: { nomor: string; ikut: boolean }[]; tindak: (UsulTindak & { ikut: boolean })[] };
 const PANJANG = 80;
 /** Membaca satu surat. Yang disimpan hanya nomor yang dirujuk dan tindak lanjut yang dicentang, bukan suratnya. */
 export function BacaIsi({ id, naskah, hariIni }: { id: string; naskah: Ada[]; hariIni: string }) {
@@ -93,10 +94,10 @@ export function BacaIsi({ id, naskah, hariIni }: { id: string; naskah: Ada[]; ha
   const letak = useRef<HTMLSpanElement>(null), pilihan = useRef<HTMLInputElement>(null), sesi = useRef(0), router = useRouter(), kabar = useKabar(), { sibuk, galat, setGalat, jalankan } = useKirim();
   const mulai = () => { sesi.current++; setHasil(null); setKe(""); setSalah(""); setMembaca(false); setGalat(null); setBuka(true); };
   const tutup = () => { sesi.current++; setMembaca(false); setBuka(false); };
-  const terima = (s: { nomor?: string; tanggal?: string; hal?: string }, n: IsiNaskah, ocr: boolean) => {
+  const terima = (s: { nomor?: string; tanggal?: string; hal?: string }, n: IsiNaskah, ocr: boolean, terpotong?: Terpotong) => {
     const nomor = n.nomor ?? s.nomor ?? null, ada = nomor && naskah.find((x) => x.kunci === kunciNaskah(nomor, null));
     setSalah("");
-    setHasil({ nomor, hal: s.hal ?? null, tanggal: s.tanggal ?? null, ocr, rujukan: n.rujukan.filter((r) => r !== nomor).map((r) => ({ nomor: r, ikut: true })), tindak: n.tindak.map((t) => ({ ...t, ikut: true })) });
+    setHasil({ nomor, hal: s.hal ?? null, tanggal: s.tanggal ?? null, ocr, terpotong, rujukan: n.rujukan.filter((r) => r !== nomor).map((r) => ({ nomor: r, ikut: true })), tindak: n.tindak.map((t) => ({ ...t, ikut: true })) });
     setKe(ada ? ada.id : nomor && s.hal ? "baru" : "");
   };
   const bacaTempelan = (t: string) => {
@@ -109,10 +110,10 @@ export function BacaIsi({ id, naskah, hariIni }: { id: string; naskah: Ada[]; ha
     const kini = ++sesi.current, d = new FormData();
     d.set("untuk", "topik"); d.set("berkas", f);
     setHasil(null); setSalah(""); setMembaca(true);
-    const j = await kirim<{ isi: { nomor?: string; tanggal?: string; hal?: string }; naskah: IsiNaskah; ocr: boolean }>("/api/baca-berkas", d);
+    const j = await kirim<{ isi: { nomor?: string; tanggal?: string; hal?: string }; naskah: IsiNaskah; ocr: boolean; terpotong?: Terpotong }>("/api/baca-berkas", d);
     if (kini !== sesi.current) return;
     setMembaca(false);
-    if (j.ok) terima(j.data.isi, j.data.naskah, j.data.ocr); else setSalah(j.galat);
+    if (j.ok) terima(j.data.isi, j.data.naskah, j.data.ocr, j.data.terpotong); else setSalah(j.galat);
   };
   const seret = useTangkap({
     tempel: (t) => { if (t.trim().length < 200 || adaKartu(t, hariIni)) return false; mulai(); bacaTempelan(t); return true; },
@@ -121,12 +122,13 @@ export function BacaIsi({ id, naskah, hariIni }: { id: string; naskah: Ada[]; ha
   const ada = hasil !== null;
   useEffect(() => { if (ada) pilihan.current?.dispatchEvent(new Event("input", { bubbles: true })); }, [ada]);
   const ubahTindak = (i: number, isi: Partial<Hasil["tindak"][number]>) => setHasil((h) => h && { ...h, tindak: h.tindak.map((t, j) => (j === i ? { ...t, ...isi } : t)) });
-  const jumlah = hasil ? hasil.tindak.filter((t) => t.ikut).length : 0;
   const simpan = async () => {
     const h = hasil!, baru = ke === "baru" ? { nomor: h.nomor, hal: h.hal, jenis: jenisNaskah(h.hal!), asal: "masuk", tanggal: h.tanggal } : null;
-    if (!(await jalankan(`/api/topik/${id}/isi`, { naskah_id: baru ? null : ke, naskah: baru, tanggal_surat: h.tanggal, rujukan: h.rujukan.filter((r) => r.ikut).map((r) => r.nomor), tindak: h.tindak.filter((t) => t.ikut).map(({ ikut: _, ...t }) => t) }))) return;
+    const j = await jalankan<{ baru: number; sudah: number }>(`/api/topik/${id}/isi`, { naskah_id: baru ? null : ke, naskah: baru, tanggal_surat: h.tanggal, rujukan: h.rujukan.filter((r) => r.ikut).map((r) => r.nomor), tindak: h.tindak.filter((t) => t.ikut).map(({ ikut: _, ...t }) => t) });
+    if (!j) return;
     setBuka(false);
-    kabar({ teks: jumlah ? `Isi naskah tercatat dengan ${jumlah} tindak lanjut.` : "Isi naskah tercatat.", cap: true });
+    const sudah = j.sudah ? ` ${j.sudah} sudah tercatat sebelumnya.` : "";
+    kabar({ teks: j.baru ? `Isi naskah tercatat dengan ${j.baru} tindak lanjut.${sudah}` : j.sudah ? `Tidak ada tindak lanjut baru.${sudah}` : "Isi naskah tercatat.", cap: true });
     router.refresh();
   };
   return (
@@ -153,12 +155,14 @@ export function BacaIsi({ id, naskah, hariIni }: { id: string; naskah: Ada[]; ha
           {hasil && (
             <>
               {hasil.ocr && <p className="peringatan">Berkas ini hasil pindai, jadi nomor dan tanggalnya bisa salah baca.</p>}
+              {hasil.terpotong && <p className="peringatan">Hanya {hasil.terpotong.dibaca} dari {hasil.terpotong.semua} halaman yang dibaca. Periksa sendiri halaman sisanya, lalu catat tindak lanjutnya di topik ini.</p>}
               <Bungkus nama="naskah" label="Naskah yang dibaca" bantu={[hasil.nomor, hasil.tanggal && tglPanjang(hasil.tanggal)].filter(Boolean).join(", ") || undefined}>
                 <select {...sifat("naskah", null, hasil.nomor || hasil.tanggal)} value={ke} onChange={(e) => setKe(e.target.value)}>
                   <option value="">Belum dipilih</option>{hasil.nomor && hasil.hal && <option value="baru">Tambahkan sebagai naskah baru</option>}
                   {naskah.map((n) => <option key={n.id} value={n.id}>{[n.nomor, n.hal].filter(Boolean).join(", ").slice(0, 120)}</option>)}
                 </select>
               </Bungkus>
+              {naskah.some((n) => n.id === ke && n.dibaca) && <p className="peringatan">Isi naskah ini sudah pernah dicatat. Tindak lanjut yang sama tidak disimpan dua kali.</p>}
               {hasil.tindak.length > 0 && <fieldset className="usul-tindak"><legend>Tindak lanjut</legend>
                 {hasil.tindak.map((t, i) => (
                   <div key={i} className="usul-satu">

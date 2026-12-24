@@ -58,8 +58,10 @@ export function titikGambar(b: Buffer): number {
   return 0;
 }
 
+/** Jumlah halaman yang dibaca bila hasil pindainya lebih panjang daripada batasnya. */
+export type Terpotong = { dibaca: number; semua: number };
 /** Teks untuk pencarian. Hasil pindai dibaca dengan Tesseract di server ini, tanpa layanan luar. */
-export async function bacaTeks(isi: Buffer, tipe: string, maksHalaman: number): Promise<{ teks: string; ocr: boolean }> {
+export async function bacaTeks(isi: Buffer, tipe: string, maksHalaman: number): Promise<{ teks: string; ocr: boolean; terpotong?: Terpotong }> {
   if (tipe.includes("wordprocessingml")) {
     const bagian = bukaZip(isi, /^word\/(?:document|header\d*|footer\d*|footnotes|endnotes)\.xml$/);
     return { teks: rapi(bagian.map((b) => lepasXml(b.toString("utf8"))).join("\n")), ocr: false };
@@ -79,7 +81,7 @@ export async function bacaTeks(isi: Buffer, tipe: string, maksHalaman: number): 
     await alat("pdftoppm", ["-scale-to", "2600", "-gray", "-png", "-l", String(maksHalaman), asal, path.join(folder, "hal")], 180);
     const hasil: string[] = [];
     for (const f of (await readdir(folder)).filter((x) => x.startsWith("hal")).sort()) hasil.push(await alat("tesseract", [path.join(folder, f), "stdout", "-l", "ind+eng"], 120));
-    return { teks: rapi(hasil.join("\n")), ocr: true };
+    return { teks: rapi(hasil.join("\n")), ocr: true, ...(halaman > maksHalaman && { terpotong: { dibaca: maksHalaman, semua: halaman } }) };
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

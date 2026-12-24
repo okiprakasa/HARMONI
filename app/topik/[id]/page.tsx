@@ -31,7 +31,7 @@ export default async function SatuTopik({ params }: { params: Promise<{ id: stri
           {t.keterangan && <p className="tulisan">{t.keterangan}</p>}
         </div>
       </div>
-      {ubah && <div className="baris"><TempelTopik topik={{ id, nama: t.nama }} hariIni={h} utama /><BacaIsi id={id} hariIni={h} naskah={naskah.map(({ id, kunci, nomor, hal }) => ({ id, kunci, nomor, hal }))} /></div>}
+      {ubah && <div className="baris"><TempelTopik topik={{ id, nama: t.nama }} hariIni={h} utama /><BacaIsi id={id} hariIni={h} naskah={naskah.map(({ id, kunci, nomor, hal, dibaca }) => ({ id, kunci, nomor, hal, dibaca }))} /></div>}
       <section className="lembar tumpuk">
         <h2 style={{ margin: 0 }}>Tindak lanjut</h2>
         {terbuka.length ? <DaftarTindak butir={terbuka} ubah={ubah} /> : <p className="redup">{sudah.length ? "Semua tindak lanjut sudah selesai." : "Belum ada. Baca isi surat hasil rapat, atau catat sendiri."}</p>}
