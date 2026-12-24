@@ -42,11 +42,18 @@ a { color: var(--biru); text-underline-offset: 3px; }
 .menunggu { position: absolute; inset: auto 12px 4px; height: 2px; background: var(--emas); transform-origin: left; animation: muat 1.2s ease-out 0.15s both; }
 @keyframes muat { from { transform: scaleX(0); } }
 .menu a:hover { background: var(--kertas); }
-.menu a[aria-current="page"] { color: var(--navy); font-weight: 700; background: #e8eef8; }
+.menu:not(:has(.menunggu)) a[aria-current="page"], .menu a:has(.menunggu) { color: var(--navy); font-weight: 700; background: #e8eef8; }
 .wadah-ikon { display: grid; place-items: center; flex: none; }
 .ikon { display: block; flex: none; }
 main { padding: 28px 32px 56px; max-width: 1240px; width: 100%; margin-inline: auto; }
 .halaman > * { margin-inline: auto; }
+/* Selama menu tujuan dimuat, isi lama memudar dan kerangka tampil. Jawaban yang cepat tidak sempat menampilkan kerangka. */
+.badan:has(.menunggu) .halaman { opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.kerangka { display: none; position: sticky; top: 82px; height: 0; }
+.badan:has(.menunggu) .kerangka { display: block; animation: tampil 0.18s 0.14s backwards; }
+.kerangka i { display: block; height: 92px; margin-bottom: 14px; border-radius: var(--lengkung); background: #e3e8f0; }
+.kerangka i:first-child { width: 46%; height: 28px; margin-bottom: 22px; border-radius: 8px; }
+@keyframes tampil { from { opacity: 0; } }
 .sempit { max-width: 640px; }
 .tumpuk { display: grid; gap: 24px; align-content: start; }
 .tumpuk > * { min-width: 0; }
@@ -442,10 +449,12 @@ html[data-arah="mundur"]::view-transition-new(.halaman) { animation-name: dari-k
   .menu { position: fixed; inset: auto 0 0; z-index: 5; border: 0; border-top: 1px solid var(--garis); padding: 0 0 env(safe-area-inset-bottom); }
   .menu ul { display: flex; position: static; }
   .menu li { flex: 1; }
-  .menu a { flex-direction: column; justify-content: center; gap: 2px; text-align: center; min-height: 62px; margin: 0; padding: 5px 2px; font-size: 0.75rem; font-weight: 600; line-height: 1.2; color: var(--redup); }
-  .menu a:hover, .menu a[aria-current="page"] { background: transparent; }
-  .menu .wadah-ikon { width: 56px; height: 30px; border-radius: 15px; transition: background-color 0.2s, transform 0.12s; }
-  .menu a[aria-current="page"] .wadah-ikon { background: #dbe5f5; animation: lencana 0.35s var(--luwes); }
+  .menu a { flex-direction: column; justify-content: center; gap: 2px; text-align: center; min-height: 60px; margin: 0; padding: 5px 2px; color: var(--redup); }
+  /* Di HP hanya ikonnya yang tampak. Namanya tetap dibacakan pembaca layar. */
+  .menu .nama-menu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .menu a:hover, .menu:not(:has(.menunggu)) a[aria-current="page"], .menu a:has(.menunggu) { background: transparent; }
+  .menu .wadah-ikon { width: 60px; height: 36px; border-radius: 18px; transition: background-color 0.2s, transform 0.12s; }
+  .menu:not(:has(.menunggu)) a[aria-current="page"] .wadah-ikon, .menu a:has(.menunggu) .wadah-ikon { background: #dbe5f5; animation: lencana 0.35s var(--luwes); }
   .menu a:active .wadah-ikon { transform: scale(0.88); }
   @keyframes lencana { from { transform: scaleX(0.6); } }
   .menunggu { inset: 0 24% auto; }

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useState, ViewTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, ViewTransition, type ReactNode } from "react";
 import { Ikon } from "./ikon";
 
 type Jalan = { tumpukan: string[]; arah: "maju" | "mundur" | "geser" };
@@ -16,11 +16,28 @@ function useJalan(menu: string[]): Jalan {
   return baru;
 }
 
+let lewatMenu: { ke: string; arah: number } | null = null;
+/** Dipanggil saat menu diketuk, supaya halaman tujuannya masuk dari sisi yang sesuai. */
+export const tandaiMenu = (ke: string, arah: number) => { lewatMenu = { ke, arah }; };
+/** Pindah menu tidak memakai ViewTransition, karena ketukan berikutnya harus menunggu gerakan sebelumnya selesai. */
+const GERAK = { menu: "none", default: "halaman" };
+
 /** Isi halaman bergeser seperti aplikasi HP: maju dari kanan, kembali dari kiri. Peramban tanpa dukungan langsung berganti. */
 export function Halaman({ menu, children }: { menu: string[]; children: ReactNode }) {
-  const jalur = usePathname(), { arah } = useJalan(menu);
+  const jalur = usePathname(), { arah } = useJalan(menu), wadah = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { document.documentElement.dataset.arah = arah; }, [arah, jalur]);
-  return <ViewTransition key={jalur} enter="halaman" exit="halaman" default="none"><div className="halaman">{children}</div></ViewTransition>;
+  useLayoutEffect(() => {
+    const m = lewatMenu;
+    lewatMenu = null;
+    if (m?.ke !== jalur || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    wadah.current?.animate([{ opacity: 0, transform: `translateX(${m.arah * 28}px)` }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+  }, [jalur]);
+  return (
+    <>
+      <div className="kerangka" aria-hidden="true"><i /><i /><i /><i /></div>
+      <ViewTransition key={jalur} enter={GERAK} exit={GERAK} default="none"><div className="halaman" ref={wadah}>{children}</div></ViewTransition>
+    </>
+  );
 }
 
 const induk = (jalur: string, beranda: string) => {

@@ -63,3 +63,25 @@ test("PWA: manifest, ikon, dan service worker tersedia", async ({ page }) => {
   for (const i of m.icons) expect((await page.request.get(i.src)).status()).toBe(200);
   expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active))).toBe(true);
 });
+test("menu langsung menanggapi ketukan walau server lambat, dan di HP hanya berisi ikon", async ({ page, context, isMobile }) => {
+  await masuk(context, "pelaksana1");
+  await page.goto("/berkas");
+  const menu = page.getByRole("navigation", { name: "Menu utama" }), pustaka = menu.getByRole("link", { name: "Pustaka" }), cari = menu.getByRole("link", { name: "Cari" });
+  const lebar = (await pustaka.locator(".nama-menu").boundingBox())!.width;
+  if (isMobile) expect(lebar).toBeLessThanOrEqual(1); else expect(lebar).toBeGreaterThan(20);
+  let lepas = () => {};
+  const tahan = new Promise<void>((s) => { lepas = s; });
+  await page.route((u) => u.searchParams.has("_rsc"), async (r) => { await tahan; await r.continue().catch(() => {}); });
+  await pustaka.click();
+  await expect(page.locator(".kerangka i").first()).toBeVisible();
+  await expect(page.locator(".halaman")).toHaveCSS("opacity", "0");
+  // Ketukan kedua tidak menunggu yang pertama, dan yang terakhir yang dibuka.
+  await cari.click();
+  await expect(cari.locator(".menunggu")).toBeAttached();
+  await expect(pustaka.locator(".menunggu")).toHaveCount(0);
+  lepas();
+  await expect(page).toHaveURL(/\/cari$/);
+  await expect(cari).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".kerangka i").first()).toBeHidden();
+  await expect(page.locator(".halaman")).toHaveCSS("opacity", "1");
+});
