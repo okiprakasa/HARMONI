@@ -76,6 +76,7 @@ ISI
     echo "$ENV dibuat. Isi baris yang masih kosong, lalu jalankan ./server/harmoni pasang" ;;
   pasang) periksa_isian; mkdir -p "$(nilai FOLDER_CADANGAN)"; dc up -d db; migrasi; naik; sehat || gagal_mulai; echo "HARMONI berjalan. Berikutnya buat admin pertama: ./server/harmoni admin \"Nama Lengkap\" nama@alamat" ;;
   admin) alat alat npx tsx scripts/admin-pertama.ts "${2:-}" "${3:-}" ;;
+  lepas-authenticator) alat alat npx tsx scripts/lepas-authenticator.ts "${2:-}" ;;
   perbarui)
     baru=${2:?Tulis versi yang dituju}; lama=$(nilai HARMONI_VERSI); gambar=$(nilai HARMONI_GAMBAR)
     for t in "$baru" "alat-$baru"; do docker pull -q "$gambar:$t" >/dev/null 2>&1 || docker image inspect "$gambar:$t" >/dev/null; done
@@ -122,5 +123,5 @@ ISI
     exit "$masalah" ;;
   log) dc logs --tail "${2:-100}" app ;;
   henti) dc stop ;;
-  *) echo "Pilihan: siapkan, pasang, admin, perbarui, cadangkan, uji-pulih, pulihkan, status, log, henti"; exit 1 ;;
+  *) echo "Pilihan: siapkan, pasang, admin, lepas-authenticator, perbarui, cadangkan, uji-pulih, pulihkan, status, log, henti"; exit 1 ;;
 esac

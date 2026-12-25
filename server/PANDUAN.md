@@ -25,7 +25,7 @@ Tanpa jaringan keluar, aplikasi tetap berjalan. Yang berhenti hanya notifikasi H
    ```
 
 3. Buka `.env.server` dan isi baris yang kosong. Sandi yang memuat tanda dolar diapit tanda kutip tunggal, misalnya `SMTP_PASS='rahasia$123'`.
-4. **Simpan `KUNCI_RAHASIA` di tempat lain**, misalnya brankas sandi Unit TI. Kunci ini tidak ikut di dalam cadangan. Bila hilang, NPWP dan isi notifikasi tidak bisa dibaca lagi.
+4. **Simpan `KUNCI_RAHASIA` di tempat lain**, misalnya brankas sandi Unit TI. Kunci ini tidak ikut di dalam cadangan. Bila hilang, NPWP dan isi notifikasi tidak bisa dibaca lagi, dan semua authenticator harus dilepas lalu dipasang ulang.
 5. Jalankan, lalu buat admin pertama.
 
    ```bash
@@ -37,6 +37,12 @@ Tanpa jaringan keluar, aplikasi tetap berjalan. Yang berhenti hanya notifikasi H
    ```
 
    Domain alamat admin itu otomatis menjadi domain email dinas yang boleh menerima kode masuk. Bila alamatnya salah ketik, ulangi perintah yang sama sebelum adminnya pernah masuk.
+
+   Bila admin satu-satunya kehilangan HP authenticator sekaligus kode cadangannya:
+
+   ```bash
+   ./server/harmoni lepas-authenticator nama@alamat-resmi
+   ```
 
 6. Pasang proksi HTTPS (bagian berikutnya), lalu masuk sebagai admin dan isi: pengguna, hari libur, dasar tertulis aturan jam, dan kolom yang tampil untuk PTSP.
 

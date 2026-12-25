@@ -44,7 +44,7 @@ docker compose --profile lengkap up -d --build
 
 1. Buka http://localhost:3000 dan pilih **Masuk**.
 2. Isi salah satu email contoh di bawah ini.
-3. Ambil kode masuknya di kotak email uji, http://localhost:8025.
+3. Ambil kode masuknya di kotak email uji, http://localhost:8025. Supaya terkirim juga ke Gmail, isi `KODE_UJI_GMAIL` dan `KODE_UJI_SANDI` di `.env`.
 
 | Akun contoh | Peran |
 |---|---|

@@ -4,8 +4,10 @@ import { catatAudit, SISTEM } from "./audit";
 import { hashKode, kodeOtp, samaHash, tokenAcak } from "./kripto";
 import { alamatIp, bolehMencoba, catatGagal, terlaluBanyakGagal } from "./batas-laju";
 import { ambilPengaturan } from "./pengaturan";
-import { kirimEmail } from "./email";
+import { kirimEmail, salinKeGmail } from "./email";
 import { Galat, kodeGalat } from "./galat";
+import { catatTebakan, denganJatah, pakaiAuthenticator, rapikanBukti } from "./layanan/authenticator";
+import { BERANDA, NAMA_COOKIE } from "./sesi";
 import type { pengguna } from "@/lib/generated/prisma/client";
 
 /** Peramban yang meminta kode. Kode hanya bisa dipakai di peramban yang sama, sehingga orang lain tidak bisa menghabiskan percobaannya. */
@@ -64,8 +66,10 @@ export async function kirimKode(guna: Guna, email: string, dari: Peminta) {
     db.otp.create({ data: { email, guna, peminta, kode_hash: hashKode(`otp-${guna}`, email + kode), kedaluwarsa: new Date(Date.now() + otp_menit * 60_000) } }),
   ]);
   const [judul, sebutan] = KALIMAT[guna];
+  const teks = `${sebutan}: ${kode}\n\nKode berlaku ${otp_menit} menit. Jangan berikan kode ini kepada siapa pun.\nBila Anda tidak meminta kode ini, abaikan email ini.`;
   // Tidak ditunggu, supaya lama jawaban tidak membocorkan apakah email terdaftar.
-  void kirimKodeEmail(email, judul, `${sebutan}: ${kode}\n\nKode berlaku ${otp_menit} menit. Jangan berikan kode ini kepada siapa pun.\nBila Anda tidak meminta kode ini, abaikan email ini.`)
+  void salinKeGmail(email, judul, teks).catch((e: unknown) => console.error("Salinan kode ke Gmail gagal dikirim:", kodeGalat(e)));
+  void kirimKodeEmail(email, judul, teks)
     .catch((e: unknown) => console.error("Kode gagal dikirim:", kodeGalat(e)));
 }
 
@@ -107,6 +111,51 @@ export const masukOtp: AdaptorMasuk = {
     return p;
   },
 };
+
+/**
+ * Kode email sudah benar, tetapi akunnya memakai authenticator. Peramban yang sama mendapat waktu dan jumlah percobaan terbatas untuk langkah kedua.
+ * Belum ada sesi sampai langkah kedua selesai.
+ */
+export async function tungguAuthenticator(email: string, dari: Peminta) {
+  const { otp_menit } = await ambilPengaturan("masuk"), peminta = hashKode("peminta", dari.kue), guna = "langkah2";
+  await db.$transaction([
+    db.otp.updateMany({ where: { email, guna, peminta, dipakai: null }, data: { dipakai: new Date() } }),
+    db.otp.create({ data: { email, guna, peminta, kode_hash: "", kedaluwarsa: new Date(Date.now() + otp_menit * 60_000) } }),
+  ]);
+}
+
+const HABIS = "Waktu atau percobaannya sudah habis. Minta kode email baru.";
+export async function selesaikanAuthenticator(email: string, bukti: string, dari: Peminta) {
+  email = rapikan(email);
+  const rapi = rapikanBukti(bukti);
+  const { otp_percobaan } = await ambilPengaturan("masuk");
+  const tunggu = await db.otp.findFirst({ where: { email, guna: "langkah2", peminta: hashKode("peminta", dari.kue), dipakai: null, kedaluwarsa: { gt: new Date() } }, orderBy: { dibuat_pada: "desc" } });
+  const p = tunggu && (await db.pengguna.findUnique({ where: { email } }));
+  if (!tunggu || !p?.aktif) throw new Galat(HABIS, 401);
+  // Percobaan dinaikkan lebih dulu. Yang sudah habis ditolak di sini, sehingga tidak ikut memotong jatah harian.
+  const { count } = await db.otp.updateMany({ where: { id: tunggu.id, dipakai: null, percobaan: { lt: otp_percobaan } }, data: { percobaan: { increment: 1 } } });
+  if (!count) throw new Galat(HABIS, 401);
+  const cara = await denganJatah(dikenal(email, dari) ? "masuk-kenal" : "masuk", p.id, () => pakaiAuthenticator(p.id, rapi)).catch(async (e: unknown) => {
+    const kini = await db.otp.findUnique({ where: { id: tunggu.id } });
+    if (kini && !kini.dipakai && kini.percobaan >= otp_percobaan) {
+      const { count: tutup } = await db.otp.updateMany({ where: { id: tunggu.id, dipakai: null }, data: { dipakai: new Date() } });
+      if (tutup) await catatTebakan(p);
+    }
+    throw e;
+  });
+  const pakai = await db.otp.updateMany({ where: { id: tunggu.id, dipakai: null }, data: { dipakai: new Date() } });
+  if (!pakai.count) throw new Galat(HABIS, 401);
+  return { p, cara };
+}
+
+/** Sesi baru untuk orang yang semua langkahnya sudah terbukti. */
+export async function bukaSesi(p: pengguna, cara: "email" | "authenticator" | "cadangan") {
+  const s = await buatSesi(p.id);
+  (await cookies()).set(NAMA_COOKIE, s.token, { httpOnly: true, sameSite: "lax", path: "/", expires: s.kedaluwarsa, secure: aman() });
+  await ingatPeramban(p.email);
+  await catatAudit(db, p, "Masuk", "pengguna", p.id, null, { cara });
+  return { ke: BERANDA[p.peran] };
+}
 
 export async function buatSesi(pengguna_id: string) {
   const { sesi_jam } = await ambilPengaturan("masuk");

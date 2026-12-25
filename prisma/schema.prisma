@@ -94,6 +94,7 @@ model pengguna {
 
   perusahaan      perusahaan?       @relation(fields: [perusahaan_id], references: [id])
   telegram        telegram?
+  authenticator   authenticator?
   sesi            sesi[]
   berkas          permohonan[]      @relation("pelaksana")
   riwayat         riwayat_status[]
@@ -110,7 +111,7 @@ model pengguna {
 model otp {
   id          String    @id @default(uuid(7)) @db.Uuid
   email       String
-  guna        String    @default("masuk") // masuk atau daftar
+  guna        String    @default("masuk") // masuk, daftar, atau langkah2 (kode email sudah benar, menunggu authenticator)
   peminta     String? // hash kue peramban yang meminta kode
   kode_hash   String
   kedaluwarsa DateTime  @db.Timestamptz
@@ -119,6 +120,17 @@ model otp {
   dibuat_pada DateTime  @default(now()) @db.Timestamptz
 
   @@index([email, dibuat_pada])
+}
+
+/// Langkah kedua saat masuk. Berlaku setelah aktif_pada terisi.
+model authenticator {
+  pengguna_id      String    @id @db.Uuid
+  rahasia          String // terenkripsi AES-256-GCM
+  aktif_pada       DateTime? @db.Timestamptz
+  langkah_terakhir Int       @default(0) // kode yang sama tidak bisa dipakai dua kali
+  cadangan         String[] // hash kode cadangan yang belum dipakai
+  dibuat_pada      DateTime  @default(now()) @db.Timestamptz
+  pengguna         pengguna  @relation(fields: [pengguna_id], references: [id])
 }
 
 model sesi {

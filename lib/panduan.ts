@@ -88,7 +88,7 @@ export const BANTUAN: [string, string, string[]][] = [
   ["/pengaturan", "Pengaturan", ["Setiap perubahan mencatat tanggal berlaku dan dasar tertulisnya.", "Pegawai dan hari libur bisa ditempel banyak baris sekaligus."]],
   ["/importir", "Akun importir", ["Cocokkan nomor identitas sebelum menyetujui akun.", "Unggahan yang belum dicatat di Nadine ada di halaman ini."]],
   ["/saya", "Permohonan perusahaan", ["Buka satu permohonan untuk melihat tahapnya.", "Bila data tambahan diminta, tombol unggah muncul di sana."]],
-  ["/akun", "Akun", ["Aktifkan notifikasi supaya perubahan langsung sampai ke HP.", "HP hilang? Pilih Keluar dari semua perangkat."]],
+  ["/akun", "Akun", ["Aktifkan notifikasi supaya perubahan langsung sampai ke HP.", "Pasang authenticator supaya akun tetap aman walaupun email Anda dibobol. Simpan kode cadangannya di luar HP.", "HP hilang? Pilih Keluar dari semua perangkat, lalu pasang ulang authenticator di HP baru."]],
   ["/ketentuan", "Ketentuan dan privasi", ["Bagian Ringkasnya memuat hal yang paling penting.", "Bagian Privasi menjelaskan data yang disimpan, siapa yang melihatnya, dan hak Anda."]],
   ["/faq", "FAQ", ["Ketik kata kunci atau buka salah satu topik.", "Setiap jawaban mencantumkan dasar aturannya."]],
 ];

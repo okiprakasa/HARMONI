@@ -222,6 +222,10 @@ dialog.tanya p { margin: 0 0 20px; font-size: 1.0625rem; } dialog.tanya .baris {
 .kabar button { min-height: 44px; font: inherit; font-weight: 700; color: var(--putih); background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0 12px; }
 .kabar :focus-visible { outline-color: var(--putih); }
 .cetak { display: grid; gap: 10px; }
+.qr { width: 200px; max-width: 100%; height: auto; display: block; background: #fff; }
+.kunci { letter-spacing: 0.04em; overflow-wrap: anywhere; }
+h2[tabindex="-1"]:focus { outline: none; }
+.kode-cadangan { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 20px; white-space: nowrap; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
 .peringatan { border-left: 3px solid var(--emas); padding: 4px 0 4px 14px; font-size: 0.9375rem; }
 .peringatan.keras { border-color: var(--merah); }
 .langkah-gambar { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }

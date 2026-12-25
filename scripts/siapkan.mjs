@@ -21,6 +21,10 @@ CLAMAV_PORT=3310
 FOLDER_BERKAS=./penyimpanan
 # Data contoh terisi dan pemeriksaan server resmi dilewati. Kosongkan setelah aplikasi berada di server resmi.
 MODE_PROTOTIPE=ya
+# Khusus uji coba: salinan kode masuk semua akun contoh dikirim ke Gmail ini. Boleh kosong.
+# Sandinya "sandi aplikasi" 16 huruf dari https://myaccount.google.com/apppasswords, bukan sandi akun Google.
+KODE_UJI_GMAIL=
+KODE_UJI_SANDI=
 `;
 try {
   writeFileSync(".env", isi, { mode: 0o600, flag: "wx" });

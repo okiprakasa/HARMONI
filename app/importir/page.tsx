@@ -11,7 +11,7 @@ export default async function Importir() {
   const [dokumen, ajuan, akun] = await Promise.all([
     db.dokumen.findMany({ where: { dicatat_di_nadine: false, dibatalkan_pada: null, status_pindai: { not: "terinfeksi" }, permohonan: { dibatalkan_pada: null } }, orderBy: { diunggah_pada: "asc" }, omit: { teks: true }, include: { permohonan: { select: { id: true, id_nadine: true } } } }),
     db.pengajuan_akun.findMany({ where: { status: "menunggu" }, orderBy: { dibuat_pada: "asc" } }),
-    db.pengguna.findMany({ where: { peran: "importir" }, orderBy: [{ aktif: "desc" }, { nama: "asc" }], include: { perusahaan: true } }),
+    db.pengguna.findMany({ where: { peran: "importir" }, orderBy: [{ aktif: "desc" }, { nama: "asc" }], include: { perusahaan: true, authenticator: { select: { aktif_pada: true } } } }),
   ]);
   return (
     <div className="tumpuk">
@@ -36,7 +36,7 @@ export default async function Importir() {
         {akun.length > 0 && (
           <table className="lipat">
             <thead><tr><th>Nama</th><th>Perusahaan</th><th>Email</th><th>Akun</th><th><span className="sr">Tindakan</span></th></tr></thead>
-            <tbody>{akun.map((a) => <tr key={a.id}><td data-nama="Nama">{a.nama}</td><td data-nama="Perusahaan">{a.perusahaan?.nama}</td><td data-nama="Email"><span><Surel a={a.email} /></span></td><td data-nama="Akun">{a.aktif ? "Aktif" : "Tidak aktif"}</td><td data-nama="Tindakan"><TombolKirim alamat={`/api/importir/akun/${a.id}`} cara="PUT" isi={{ aktif: !a.aktif }} nama={a.aktif ? "Nonaktifkan" : "Aktifkan"} untuk={a.nama} berhasil={a.aktif ? "Akun dinonaktifkan." : "Akun aktif lagi."} yakin={a.aktif ? "Nonaktifkan akun ini? Orangnya langsung keluar dan tidak bisa masuk lagi." : undefined} /></td></tr>)}</tbody>
+            <tbody>{akun.map((a) => <tr key={a.id}><td data-nama="Nama">{a.nama}</td><td data-nama="Perusahaan">{a.perusahaan?.nama}</td><td data-nama="Email"><span><Surel a={a.email} /></span></td><td data-nama="Akun">{a.aktif ? "Aktif" : "Tidak aktif"}{a.authenticator?.aktif_pada && ", dengan authenticator"}</td><td data-nama="Tindakan"><div className="baris"><TombolKirim alamat={`/api/importir/akun/${a.id}`} cara="PUT" isi={{ aktif: !a.aktif }} nama={a.aktif ? "Nonaktifkan" : "Aktifkan"} untuk={a.nama} berhasil={a.aktif ? "Akun dinonaktifkan." : "Akun aktif lagi."} yakin={a.aktif ? "Nonaktifkan akun ini? Orangnya langsung keluar dan tidak bisa masuk lagi." : undefined} />{a.authenticator?.aktif_pada && <TombolKirim alamat={`/api/pengguna/${a.id}/authenticator`} cara="DELETE" nama="Lepas authenticator" untuk={a.nama} berhasil="Authenticator dilepas. Orangnya bisa masuk dengan kode email." yakin="Lakukan hanya bila Anda yakin yang meminta memang orangnya, misalnya dengan bertemu atau menelepon nomor yang sudah dikenal. Semua perangkatnya ikut keluar." />}</div></td></tr>)}</tbody>
           </table>
         )}
       </section>
