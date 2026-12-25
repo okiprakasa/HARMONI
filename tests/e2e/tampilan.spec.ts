@@ -63,6 +63,19 @@ test("PWA: manifest, ikon, dan service worker tersedia", async ({ page }) => {
   for (const i of m.icons) expect((await page.request.get(i.src)).status()).toBe(200);
   expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active))).toBe(true);
 });
+test("tautan yang dibagikan menampilkan judul, pembuat, dan gambar aplikasi", async ({ page }) => {
+  for (const alamat of ["/", "/masuk", "/berkas"]) {
+    await page.goto(alamat);
+    const isi = (nama: string) => page.locator(`meta[property="og:${nama}"]`).getAttribute("content");
+    expect(await isi("title")).toBe("HARMONI oleh Oki Matra Prakasa");
+    expect(await isi("image")).toBe(`${ALAMAT}/ikon/pratinjau.jpg`);
+  }
+  const gambar = await page.request.get("/ikon/pratinjau.jpg");
+  expect(gambar.headers()["content-type"]).toBe("image/jpeg");
+  expect((await gambar.body()).length).toBeLessThan(300_000);
+  await page.goto("/masuk");
+  await expect(page.getByText("Dikembangkan oleh Oki Matra Prakasa")).toBeVisible();
+});
 test("menu langsung menanggapi ketukan walau server lambat, dan di HP hanya berisi ikon", async ({ page, context, isMobile }) => {
   await masuk(context, "pelaksana1");
   await page.goto("/berkas");

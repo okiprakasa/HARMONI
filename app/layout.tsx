@@ -15,7 +15,9 @@ import { NAMA_PERAN } from "@/lib/status";
 import UKURAN_IPHONE from "@/lib/ukuran-iphone.json";
 
 export const dynamic = "force-dynamic";
+const PEMBUAT = "Oki Matra Prakasa";
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),
   title: { default: "HARMONI", template: "%s | HARMONI" },
   description: "Himpunan Arsip dan Monitoring Klasifikasi",
   applicationName: "HARMONI",
@@ -27,6 +29,14 @@ export const metadata: Metadata = {
   other: { "apple-mobile-web-app-capable": "yes" },
   icons: { icon: "/ikon/192.png", apple: "/ikon/apple.png" },
   robots: { index: false },
+  authors: [{ name: PEMBUAT }],
+  // Yang tampil saat tautan dibagikan. Sama untuk semua halaman, supaya isi berkas tidak pernah ikut terbawa. Gambarnya dari scripts/pratinjau.mjs.
+  openGraph: {
+    type: "website", siteName: "HARMONI", locale: "id_ID", title: `HARMONI oleh ${PEMBUAT}`,
+    description: "Pelacakan permohonan PKSI dan pustaka klasifikasi barang.",
+    images: [{ url: "/ikon/pratinjau.jpg", width: 1200, height: 630, alt: `HARMONI, pelacakan PKSI dan pustaka klasifikasi barang, oleh ${PEMBUAT}` }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 export const viewport: Viewport = { themeColor: "#14294B", colorScheme: "only light", width: "device-width", initialScale: 1, viewportFit: "cover" };
 

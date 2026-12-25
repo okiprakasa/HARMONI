@@ -12,6 +12,7 @@ export default async function Masuk() {
       <div className="rapat"><h1>Masuk</h1><p className="redup">Pegawai memakai email dinas. Importir memakai email yang sudah disetujui.</p></div>
       <FormMasuk />
       <p>Importir dan belum punya akun? <Link href="/daftar">Daftarkan akun importir</Link>.</p>
+      <p className="kecil redup">Dikembangkan oleh <b>Oki Matra Prakasa</b></p>
     </div>
   );
 }
