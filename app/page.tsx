@@ -16,6 +16,7 @@ export default async function Lacak() {
       </div>
       <FormLacak />
       <p className="kecil redup">Kode verifikasi hilang? Petugas PTSP bisa membuat kode baru. Pertanyaan umum dijawab di <Link href="/faq">halaman FAQ</Link>.</p>
+      <p className="kecil redup">Bila statusnya berbeda dengan surat resmi, yang berlaku adalah surat resmi. <Link className="tautan-langkah" href="/ketentuan">Ketentuan dan privasi</Link></p>
     </div>
   );
 }

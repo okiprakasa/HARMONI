@@ -18,7 +18,7 @@ export default async function Akun() {
       <NotifikasiHp kunci={process.env.VAPID_PUBLIC_KEY ?? ""} />
       {(siap || tg?.chat_id) && <Telegram terhubung={Boolean(tg?.chat_id)} />}
       <ul className="daftar">
-        {([["/tiket", "Tanya analis", ["kasubdit"]], ["/ringkasan", "Ringkasan klasifikasi", ["ptsp"]], ["/faq/kelola", "Kelola FAQ", ["pelaksana", "kasi", "kasubdit"]], ["/faq", "FAQ", null], ["/panduan", "Panduan", null]] as const)
+        {([["/tiket", "Tanya analis", ["kasubdit"]], ["/ringkasan", "Ringkasan klasifikasi", ["ptsp"]], ["/faq/kelola", "Kelola FAQ", ["pelaksana", "kasi", "kasubdit"]], ["/faq", "FAQ", null], ["/panduan", "Panduan", null], ["/ketentuan", "Ketentuan dan privasi", null]] as const)
           .filter(([, , peran]) => !peran || (peran as readonly string[]).includes(p.peran))
           .map(([ke, nama]) => <li key={ke}><Link className="butir satu-kolom" href={ke}>{nama}</Link></li>)}
       </ul>

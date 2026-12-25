@@ -26,6 +26,7 @@ export function FormDaftar() {
       <Isian nama="email" type="email" label="Email" autoComplete="email" defaultValue={d.email} bantu="Dipakai untuk masuk dan menerima kabar." galat={galat} />
       <Isian nama="perusahaan" label="Nama perusahaan" autoComplete="organization" defaultValue={d.perusahaan} galat={galat} />
       <Isian nama="nomor_identitas" label="Nomor identitas kepabeanan" autoComplete="off" defaultValue={d.nomor_identitas} bantu="Dicocokkan TU Dirtek sebelum akun aktif." galat={galat} />
+      <p className="kecil redup">Data ini dipakai untuk mencocokkan perusahaan dan mengirim kabar. Dengan mengirimnya, Anda mengikuti <Link href="/ketentuan" target="_blank">ketentuan penggunaan dan privasi<span className="sr"> (tab baru)</span></Link>.</p>
       <Galat galat={galat} kolom={KOLOM} />
       <div><button className="tombol utama" disabled={sibuk}>{sibuk ? "Mengirim" : "Kirim kode ke email"}</button></div>
     </form>

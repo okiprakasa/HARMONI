@@ -12,7 +12,7 @@ export default async function Faq() {
   ]);
   return (
     <div className="tumpuk" style={{ maxWidth: 800 }}>
-      <div className="rapat"><h1>Pertanyaan umum tentang PKSI</h1>{p?.peran === "ptsp" && <p><Link href="/ringkasan">Ringkasan klasifikasi dari analis</Link></p>}{p && ["pelaksana", "kasi", "kasubdit"].includes(p.peran) && <p><Link href="/faq/kelola">Kelola FAQ</Link></p>}</div>
+      <div className="rapat"><h1>Pertanyaan umum tentang PKSI</h1><p className="redup">Penjelasan umum, bukan penetapan klasifikasi untuk barang tertentu. <Link href="/ketentuan#penafian">Baca penafian</Link></p>{p?.peran === "ptsp" && <p><Link href="/ringkasan">Ringkasan klasifikasi dari analis</Link></p>}{p && ["pelaksana", "kasi", "kasubdit"].includes(p.peran) && <p><Link href="/faq/kelola">Kelola FAQ</Link></p>}</div>
       <DaftarFaq butir={f.map((x) => ({ ...x, mutakhir: isi(x.mutakhir) }))} />
     </div>
   );

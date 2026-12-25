@@ -383,6 +383,15 @@ input[type="range"] { appearance: auto; padding: 0 !important; border: 0 !import
 .arti > div { display: flex; align-items: center; gap: 14px; }
 .beranda-lacak { max-width: 760px; }
 
+/* Ketentuan dan privasi */
+.naskah-ketentuan { max-width: 800px; }
+/* Di HP kepala aplikasi menempel, jadi judul bagian berhenti di bawahnya. */
+.naskah-ketentuan section { scroll-margin-top: 76px; }
+.pokok { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 8px; }
+.pasal { display: grid; gap: 22px; }
+.pasal > div { display: grid; gap: 8px; }
+@media (max-width: 600px) { .naskah-ketentuan dl.data { grid-template-columns: minmax(0, 1fr); gap: 2px; } .naskah-ketentuan dl.data dd { margin-bottom: 10px; } }
+
 /* Isi otomatis dan banyak berkas sekaligus */
 .panel-isi { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 20px; align-items: center; padding: 16px 20px; background: #e8eef8; border-radius: var(--lengkung); }
 .panel-isi > .amplop-3d { grid-row: span 2; }

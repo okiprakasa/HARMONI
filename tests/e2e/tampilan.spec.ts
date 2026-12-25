@@ -4,7 +4,7 @@ import { berkasId, db, masuk } from "./bantu";
 import { ALAMAT } from "./lingkungan.mjs";
 
 const HALAMAN: [string | null, string[]][] = [
-  [null, ["/", "/faq", "/panduan", "/masuk", "/daftar"]],
+  [null, ["/", "/faq", "/panduan", "/masuk", "/daftar", "/ketentuan"]],
   ["ptsp", ["/cari", "/ringkasan", "@90001234", "/tiket", "/tiket/baru", "#Barang contoh", "/akun"]],
   ["tu", ["/cari", "/permohonan/baru", "/impor", "@90001242", "/importir", "!PT Kimia Contoh Bersama"]],
   ["importir2@perusahaan.contoh", ["/saya", "~90001244", "/akun"]],
@@ -54,6 +54,18 @@ test("jendela dari menu bawah terbaca dan bidang sentuhnya cukup", async ({ page
     expect(axe.violations.map((v) => `${tombol}: ${v.id} ${v.nodes[0]?.html}`)).toEqual([]);
     expect(await page.locator("dialog .tombol.utama:visible").count(), tombol).toBeLessThanOrEqual(1);
     if (isMobile) expect(await page.locator("dialog button:visible").evaluateAll((e) => e.filter((x) => x.getBoundingClientRect().height < 43.5).length), tombol).toBe(0);
+  }
+});
+test("tautan ke bagian ketentuan berhenti dengan judulnya terlihat", async ({ page }) => {
+  await page.goto("/faq");
+  await page.getByRole("link", { name: "Baca penafian" }).click();
+  await expect(page).toHaveURL(/#penafian$/);
+  for (const nama of ["Penafian", "Privasi dan penggunaan data"]) {
+    if (nama !== "Penafian") await page.getByRole("navigation", { name: "Isi halaman" }).getByRole("link", { name: nama }).click();
+    const judul = page.getByRole("heading", { name: nama, exact: true });
+    await expect(judul).toBeInViewport({ ratio: 1 });
+    // Kepala aplikasi menempel di HP dan tidak boleh menutupi judulnya.
+    await expect.poll(() => judul.evaluate((e) => { const k = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(k.left + 5, k.top + 3)); })).toBe(true);
   }
 });
 test("PWA: manifest, ikon, dan service worker tersedia", async ({ page }) => {

@@ -89,5 +89,6 @@ export const BANTUAN: [string, string, string[]][] = [
   ["/importir", "Akun importir", ["Cocokkan nomor identitas sebelum menyetujui akun.", "Unggahan yang belum dicatat di Nadine ada di halaman ini."]],
   ["/saya", "Permohonan perusahaan", ["Buka satu permohonan untuk melihat tahapnya.", "Bila data tambahan diminta, tombol unggah muncul di sana."]],
   ["/akun", "Akun", ["Aktifkan notifikasi supaya perubahan langsung sampai ke HP.", "HP hilang? Pilih Keluar dari semua perangkat."]],
+  ["/ketentuan", "Ketentuan dan privasi", ["Bagian Ringkasnya memuat hal yang paling penting.", "Bagian Privasi menjelaskan data yang disimpan, siapa yang melihatnya, dan hak Anda."]],
   ["/faq", "FAQ", ["Ketik kata kunci atau buka salah satu topik.", "Setiap jawaban mencantumkan dasar aturannya."]],
 ];
