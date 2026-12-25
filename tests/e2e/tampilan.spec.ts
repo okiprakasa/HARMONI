@@ -76,25 +76,29 @@ test("tautan yang dibagikan menampilkan judul, pembuat, dan gambar aplikasi", as
   await page.goto("/masuk");
   await expect(page.getByText("Dikembangkan oleh Oki Matra Prakasa")).toBeVisible();
 });
-test("menu langsung menanggapi ketukan walau server lambat, dan di HP hanya berisi ikon", async ({ page, context, isMobile }) => {
-  await masuk(context, "pelaksana1");
-  await page.goto("/berkas");
-  const menu = page.getByRole("navigation", { name: "Menu utama" }), pustaka = menu.getByRole("link", { name: "Pustaka" }), cari = menu.getByRole("link", { name: "Cari" });
-  const lebar = (await pustaka.locator(".nama-menu").boundingBox())!.width;
-  if (isMobile) expect(lebar).toBeLessThanOrEqual(1); else expect(lebar).toBeGreaterThan(20);
-  let lepas = () => {};
-  const tahan = new Promise<void>((s) => { lepas = s; });
-  await page.route((u) => u.searchParams.has("_rsc"), async (r) => { await tahan; await r.continue().catch(() => {}); });
-  await pustaka.click();
-  await expect(page.locator(".kerangka i").first()).toBeVisible();
-  await expect(page.locator(".halaman")).toHaveCSS("opacity", "0");
-  // Ketukan kedua tidak menunggu yang pertama, dan yang terakhir yang dibuka.
-  await cari.click();
-  await expect(cari.locator(".menunggu")).toBeAttached();
-  await expect(pustaka.locator(".menunggu")).toHaveCount(0);
-  lepas();
-  await expect(page).toHaveURL(/\/cari$/);
-  await expect(cari).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".kerangka i").first()).toBeHidden();
-  await expect(page.locator(".halaman")).toHaveCSS("opacity", "1");
+test.describe("tanpa service worker", () => {
+  // Permintaan yang lewat service worker lolos dari page.route, sehingga jawaban server tidak tertahan.
+  test.use({ serviceWorkers: "block" });
+  test("menu langsung menanggapi ketukan walau server lambat, dan di HP hanya berisi ikon", async ({ page, context, isMobile }) => {
+    await masuk(context, "pelaksana1");
+    await page.goto("/berkas");
+    const menu = page.getByRole("navigation", { name: "Menu utama" }), pustaka = menu.getByRole("link", { name: "Pustaka" }), cari = menu.getByRole("link", { name: "Cari" });
+    const lebar = (await pustaka.locator(".nama-menu").boundingBox())!.width;
+    if (isMobile) expect(lebar).toBeLessThanOrEqual(1); else expect(lebar).toBeGreaterThan(20);
+    let lepas = () => {};
+    const tahan = new Promise<void>((s) => { lepas = s; });
+    await page.route((u) => u.searchParams.has("_rsc"), async (r) => { await tahan; await r.continue().catch(() => {}); });
+    await pustaka.click();
+    await expect(page.locator(".kerangka i").first()).toBeVisible();
+    await expect(page.locator(".halaman")).toHaveCSS("opacity", "0");
+    // Ketukan kedua tidak menunggu yang pertama, dan yang terakhir yang dibuka.
+    await cari.click();
+    await expect(cari.locator(".menunggu")).toBeAttached();
+    await expect(pustaka.locator(".menunggu")).toHaveCount(0);
+    lepas();
+    await expect(page).toHaveURL(/\/cari$/);
+    await expect(cari).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".kerangka i").first()).toBeHidden();
+    await expect(page.locator(".halaman")).toHaveCSS("opacity", "1");
+  });
 });

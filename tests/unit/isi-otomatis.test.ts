@@ -49,6 +49,11 @@ describe("kartu naskah dari Nadine", () => {
     expect(n[1]).toMatchObject({ nomor: "ND-901/BC.99/BC.991/2026", tanggal: null, tanggal_disposisi: "2026-11-25", barang: "Saus Contoh Pedas", ke: "uji_lab" });
     expect(n[2]).toMatchObject({ nomor: null, id_nadine: "90000003", perusahaan: "PT Boga Contoh Jaya", barang: "Mi Contoh", ke: null });
   });
+  it("awalan [Tembusan] dari Nadine bukan bagian dari hal", () => {
+    const t = bacaNaskah("ND-902/BC.99/2026\nBiasa\n23 Des\n[Tembusan] Permohonan PKSI a.n. PT Boga Contoh Jaya - Mi Contoh\nSubdirektorat Contoh\nID: 90000004", "2026-12-25");
+    expect(t).toMatchObject([{ nomor: "ND-902/BC.99/2026", hal: "Permohonan PKSI a.n. PT Boga Contoh Jaya - Mi Contoh", perusahaan: "PT Boga Contoh Jaya", barang: "Mi Contoh" }]);
+    expect(permohonanMasuk(t[0]!)).toBe(true);
+  });
   it("mencocokkan ke berkas yang benar, dan kosong bila ragu", () => {
     const berkas = [{ id_nadine: "1", nama: "Keripik Contoh", perusahaan: "PT Rasa Contoh Abadi" }, { id_nadine: "2", nama: "Saus Contoh Pedas", perusahaan: "PT Rasa Contoh Abadi" }, { id_nadine: "90000003", nama: "Lain", perusahaan: "PT Lain" }];
     expect(n.map((x) => cocokkan(x, berkas)?.id_nadine)).toEqual(["1", "2", "90000003"]);

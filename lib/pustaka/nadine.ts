@@ -152,6 +152,8 @@ function bacaMetadata(teks: string): Naskah | null {
 }
 
 const URGENSI = /^(?:(-|\S*\d\S*\/\S+?)\s*)?(?:sangat segera|segera|biasa|penting|rahasia)$/i;
+/** Nadine menaruh "[Tembusan]" di depan hal bila naskahnya diterima sebagai tembusan. Itu bukan bagian dari halnya. */
+const TEMBUSAN = /^\[tembusan\]\s*/i;
 const BUANG = /^(?:content_copy|none|article|selengkapnya|tagnd\b.*|\+\d+ lainnya)$/i;
 /** Kartu naskah di daftar Nadine: nomor surat, urgensi, tanggal, hal, unit, lalu "ID: 12345678". Boleh satu halaman sekaligus. */
 export function bacaNaskah(teks: string, hariIni?: string): Naskah[] {
@@ -170,7 +172,7 @@ export function bacaNaskah(teks: string, hariIni?: string): Naskah[] {
     const akhir = sisa.findIndex((b, i) => i > 0 && /^(?:seksi|subdirektorat|subdit|direktorat|kantor|balai|pengirim|tanggal)\b/i.test(b));
     const gabung = (akhir < 0 ? sisa : sisa.slice(0, akhir)).join(" ");
     const nomor = (NOMOR_BEBAS.test(calon) ? calon : NOMOR.exec(`${calon} ${gabung}`)?.[1])?.toUpperCase() ?? null;
-    const penuh = gabung.replace(NOMOR_BEBAS.test(calon) ? "\0" : NOMOR, "").trim(), hal = penuh.replace(/\s*(?:\.{3}|…)\s*(?:selengkapnya)?$/i, "").slice(0, 600);
+    const penuh = gabung.replace(NOMOR_BEBAS.test(calon) ? "\0" : NOMOR, "").trim().replace(TEMBUSAN, ""), hal = penuh.replace(/\s*(?:\.{3}|…)\s*(?:selengkapnya)?$/i, "").slice(0, 600);
     if (!nomor && !HAL.test(hal)) return;
     // Seksi yang meneruskan surat unit di atasnya berarti kartu ini dari tab Disposisi: tanggalnya tanggal disposisi, bukan tanggal surat.
     const disposisi = /^seksi\b/i.test(pengirim) && !/\.\d{4,}\/\d{4}$/.test(nomor ?? ""), tahun = /\/(20\d{2})\b/.exec(nomor ?? "")?.[1];

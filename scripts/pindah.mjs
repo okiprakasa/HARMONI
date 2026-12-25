@@ -16,7 +16,7 @@ process.chdir(PROYEK);
 const [, , aksi, arg] = process.argv;
 const PAKET = path.resolve(arg ?? path.join(homedir(), "Pindahan-HARMONI"));
 const SAMBUNGAN = path.join(homedir(), ".cloudflared"), KONTAINER = "harmoni-domain";
-const MEMORI = path.join(homedir(), ".claude", "projects", PROYEK.replace(/[^a-zA-Z0-9]/g, "-"), "memory");
+const CLAUDE = path.join(homedir(), ".claude"), MEMORI = path.join(CLAUDE, "projects", PROYEK.replace(/[^a-zA-Z0-9]/g, "-"), "memory");
 // Hanya untuk komputer sendiri. Yang ada di TERTUTUP tidak boleh masuk Git, karena repositorinya publik.
 const TERTUTUP = ["SPESIFIKASI-HARMONI.md", "CLAUDE.md", ".claude"], LOKAL = [".env", ...TERTUTUP];
 
@@ -44,6 +44,13 @@ function salin(dari, ke, nama) {
   cpSync(dari, ke, { recursive: true, filter: (f) => !/^(\._.*|\.DS_Store)$/.test(path.basename(f)) });
   console.log(`disalin   ${nama}`);
 }
+/** Skill, agent, dan alat Claude buatan sendiri yang berlaku di semua proyek. "synced" dan yang berawalan titik diurus aplikasi Claude. */
+function salinPribadi(dari, ke) {
+  for (const jenis of ["skills", "agents", "alat"]) {
+    const asal = path.join(dari, jenis);
+    for (const n of existsSync(asal) ? readdirSync(asal) : []) if (!n.startsWith(".") && n !== "synced") salin(path.join(asal, n), path.join(ke, jenis, n), `${jenis}/${n} Claude`);
+  }
+}
 
 function kemas() {
   if (PAKET === PROYEK || PAKET.startsWith(PROYEK + path.sep)) batal("Simpan paket di luar folder proyek, karena isinya kunci.");
@@ -55,7 +62,8 @@ function kemas() {
   for (const f of LOKAL) salin(f, path.join(PAKET, "lokal", f), f);
   salin(SAMBUNGAN, path.join(PAKET, "sambungan"), "kunci sambungan alamat");
   salin(MEMORI, path.join(PAKET, "claude", "memory"), "memori Claude");
-  salin(path.join(homedir(), ".claude", "CLAUDE.md"), path.join(PAKET, "claude", "CLAUDE.md"), "aturan umum Claude");
+  salin(path.join(CLAUDE, "CLAUDE.md"), path.join(PAKET, "claude", "CLAUDE.md"), "aturan umum Claude");
+  salinPribadi(CLAUDE, path.join(PAKET, "claude"));
   salin(path.join("docs", "PINDAH.md"), path.join(PAKET, "BACA-DULU.md"), "panduan pindah");
   salin(path.join("docs", "PINDAH-WINDOWS.md"), path.join(PAKET, "BACA-DULU-WINDOWS.md"), "panduan pindah ke Windows");
   writeFileSync(path.join(PAKET, "SIDIK"), isiFolder(PAKET).filter((f) => path.basename(f) !== ".DS_Store").map((f) => `${sidik(path.join(PAKET, f))}  ${f}\n`).join(""));
@@ -75,7 +83,8 @@ function pasang() {
   for (const f of LOKAL) salin(path.join(PAKET, "lokal", f), f, f);
   salin(path.join(PAKET, "sambungan"), SAMBUNGAN, "kunci sambungan alamat");
   salin(path.join(PAKET, "claude", "memory"), MEMORI, "memori Claude");
-  salin(path.join(PAKET, "claude", "CLAUDE.md"), path.join(homedir(), ".claude", "CLAUDE.md"), "aturan umum Claude");
+  salin(path.join(PAKET, "claude", "CLAUDE.md"), path.join(CLAUDE, "CLAUDE.md"), "aturan umum Claude");
+  salinPribadi(path.join(PAKET, "claude"), CLAUDE);
   if (process.platform !== "win32") { chmodSync(".env", 0o600); if (existsSync(SAMBUNGAN)) chmodSync(SAMBUNGAN, 0o700); }
 
   susun(["up", "-d", "--wait", "db"]);
