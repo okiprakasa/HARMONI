@@ -4,6 +4,13 @@ node_modules/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+*adminsdk*.json
+*service-account*.json
 /penyimpanan/
 /test-results/
 /playwright-report/

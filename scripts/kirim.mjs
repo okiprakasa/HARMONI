@@ -4,7 +4,7 @@
 //   node scripts/kirim.mjs --periksa                            hanya memeriksa
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
@@ -57,16 +57,17 @@ function kunci() {
 }
 
 const tambahan = (diff) => diff.split("\n").filter((x) => /^\+(?!\+\+ )/.test(x)).map((x) => x.slice(1));
+const isiBerkas = (b) => { try { return readFileSync(b); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
 const barisBaru = (berkas) => berkas.flatMap((b) => {
-  if (!existsSync(b)) return [];
-  const isi = readFileSync(b);
+  const isi = isiBerkas(b);
+  if (!isi) return [];
   if (isi.includes(0)) return [];
   return (git("ls-files", "--", b) ? tambahan(git("diff", "HEAD", "-U0", "--", b)) : isi.toString("utf8").split("\n")).map((teks) => ({ berkas: b, teks }));
 });
 const berubah = () => daftar("diff", "HEAD", "--name-only", "--no-renames", "-z");
 const baru = () => daftar("ls-files", "--others", "--exclude-standard", "-z");
 // Berkas baru yang ikut menentukan hasil uji atau build. Yang lain, misalnya gambar rancangan, tidak menghalangi.
-const IKUT_DIUJI = /^(app|komponen|lib|prisma|public|scripts|server|tests|docs|\.github)\/|^[^/]+\.(ts|mjs|json|ya?ml)$|^Dockerfile$/;
+const IKUT_DIUJI = /^(app|komponen|lib|prisma|public|scripts|server|tests|docs|alat|\.github|\.githooks)\/|^[^/]+\.(ts|mjs|json|ya?ml)$|^Dockerfile$/;
 
 /** Yang diuji harus sama persis dengan yang dikirim, jadi perubahan lain di folder kerja menghentikan pengiriman. */
 function periksaBerkas(berkas) {
@@ -78,7 +79,7 @@ function periksaBerkas(berkas) {
 }
 function sidik() {
   const h = createHash("sha256").update(git("rev-parse", "HEAD")).update(git("diff", "HEAD", "--binary"));
-  for (const b of baru().filter((b) => IKUT_DIUJI.test(b))) h.update(b).update(String(statSync(b).size)).update(readFileSync(b));
+  for (const b of baru().filter((b) => IKUT_DIUJI.test(b))) { const isi = readFileSync(b); h.update(b).update(String(isi.length)).update(isi); }
   return h.digest("hex");
 }
 

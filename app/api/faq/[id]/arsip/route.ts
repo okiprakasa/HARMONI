@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { catatAudit } from "@/lib/audit";
-import { db } from "@/lib/db";
+import { transaksi } from "@/lib/layanan/permohonan";
 import { rute } from "@/lib/rute";
-export const POST = rute({ peran: ["kasi", "kasubdit"], skema: z.object({}) }, async ({ p, params }) => {
-  await db.faq.update({ where: { id: params.id }, data: { diarsipkan: new Date() } });
-  await catatAudit(db, p, "Mengarsipkan FAQ", "faq", params.id);
-});
+// Satu transaksi, supaya FAQ tidak pernah hilang dari layar tanpa tercatat siapa yang mengarsipkannya.
+export const POST = rute({ peran: ["kasi", "kasubdit"], skema: z.object({}) }, ({ p, params }) => transaksi(async (k) => {
+  await k.faq.update({ where: { id: params.id }, data: { diarsipkan: new Date() } });
+  await catatAudit(k, p, "Mengarsipkan FAQ", "faq", params.id);
+}));

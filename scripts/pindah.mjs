@@ -76,9 +76,13 @@ function pasang() {
   const rusak = readFileSync(path.join(PAKET, "SIDIK"), "utf8").split("\n").filter(Boolean).map((b) => [b.slice(0, 64), b.slice(66)]).filter(([s, f]) => !existsSync(path.join(PAKET, f)) || sidik(path.join(PAKET, f)) !== s);
   if (rusak.length) batal(`Paket tidak lengkap atau rusak: ${rusak.map(([, f]) => f).join(", ")}. Salin ulang dari komputer lama.`);
   // Dikecualikan dari Git sebelum disalin, supaya tidak pernah sempat terunggah.
-  const kecuali = path.join(".git", "info", "exclude"), ada = existsSync(kecuali) ? readFileSync(kecuali, "utf8").split(/\r?\n/) : batal("Jalankan dari hasil git clone.");
+  const kecuali = path.join(".git", "info", "exclude");
+  let ada;
+  try { ada = readFileSync(kecuali, "utf8").split(/\r?\n/); } catch { batal("Jalankan dari hasil git clone."); }
   const kurang = TERTUTUP.map((f) => (f === ".claude" ? ".claude/" : f)).filter((f) => !ada.includes(f));
   if (kurang.length) appendFileSync(kecuali, `\n${kurang.join("\n")}\n`);
+  // Setelan ini tidak ikut terbawa git clone. Tanpa ini, commit di komputer baru tidak diperiksa dari kunci rahasia.
+  if (spawnSync("git", ["config", "core.hooksPath", ".githooks"]).status !== 0) batal("Pemeriksa rahasia belum bisa dipasang. Pastikan Git terpasang, lalu ulangi.");
   if (existsSync(".env") && sidik(".env") !== sidik(path.join(PAKET, "lokal", ".env"))) batal("Sudah ada .env yang berbeda di sini. Ganti namanya dulu, karena data lama hanya terbaca dengan kunci lamanya.");
   for (const f of LOKAL) salin(path.join(PAKET, "lokal", f), f, f);
   salin(path.join(PAKET, "sambungan"), SAMBUNGAN, "kunci sambungan alamat");

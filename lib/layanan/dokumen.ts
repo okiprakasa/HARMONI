@@ -95,8 +95,8 @@ export async function dokumenTerlihat(p: PenggunaSesi): Promise<Prisma.dokumenWh
   }
   const jenis = await jenisDokumenTerlihat(p);
   if (!jenis.length) return null;
-  // Berkas arsip dan konsep keputusan yang belum terbit tidak pernah terbuka untuk PTSP.
-  return { dibatalkan_pada: null, jenis: { in: jenis }, ...(p.peran === "ptsp" && { permohonan_id: { not: null }, OR: [{ jenis: { notIn: Object.keys(KEPUTUSAN) } }, ...RESMI] }) };
+  // Berkas arsip, permohonan yang dibatalkan, dan konsep keputusan yang belum terbit tidak pernah terbuka untuk PTSP.
+  return { dibatalkan_pada: null, jenis: { in: jenis }, ...(p.peran === "ptsp" && { permohonan: { dibatalkan_pada: null }, OR: [{ jenis: { notIn: Object.keys(KEPUTUSAN) } }, ...RESMI] }) };
 }
 
 /** Konsep yang ternyata sudah final, atau PKSI yang diunggah sebelum statusnya dicatat, dibuka untuk pihak luar dengan sengaja. */
