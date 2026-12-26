@@ -81,6 +81,8 @@ function pasang() {
   try { ada = readFileSync(kecuali, "utf8").split(/\r?\n/); } catch { batal("Jalankan dari hasil git clone."); }
   const kurang = TERTUTUP.map((f) => (f === ".claude" ? ".claude/" : f)).filter((f) => !ada.includes(f));
   if (kurang.length) appendFileSync(kecuali, `\n${kurang.join("\n")}\n`);
+  // Setelan ini tidak ikut terbawa git clone. Tanpa ini, commit di komputer baru tidak diperiksa dari kunci rahasia.
+  if (spawnSync("git", ["config", "core.hooksPath", ".githooks"]).status !== 0) batal("Pemeriksa rahasia belum bisa dipasang. Pastikan Git terpasang, lalu ulangi.");
   if (existsSync(".env") && sidik(".env") !== sidik(path.join(PAKET, "lokal", ".env"))) batal("Sudah ada .env yang berbeda di sini. Ganti namanya dulu, karena data lama hanya terbaca dengan kunci lamanya.");
   for (const f of LOKAL) salin(path.join(PAKET, "lokal", f), f, f);
   salin(path.join(PAKET, "sambungan"), SAMBUNGAN, "kunci sambungan alamat");
