@@ -1,4 +1,5 @@
 // Membuat berkas .env berisi kunci acak. Berkas yang sudah ada tidak ditimpa.
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import * as webpush from "web-push";
@@ -33,3 +34,5 @@ try {
   if (e.code !== "EEXIST") throw e;
   console.log("Berkas .env sudah ada, tidak diubah.");
 }
+// Setiap commit diperiksa dulu dari kunci rahasia. Di luar hasil git clone, langkah ini dilewati.
+if (spawnSync("git", ["config", "core.hooksPath", ".githooks"], { stdio: "ignore" }).status === 0) console.log("Pemeriksa rahasia aktif di setiap commit.");

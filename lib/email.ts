@@ -3,12 +3,15 @@ import { bolehMencoba } from "./batas-laju";
 
 let pengirim: Transporter | undefined;
 
+/** Bila memakai akun, sambungannya wajib terenkripsi. Tanpa ini, orang di jaringan bisa memaksa sandi dan kode masuk terkirim terbuka. */
+export const pilihanSmtp = (env: Record<string, string | undefined> = process.env) => ({
+  host: env.SMTP_HOST, port: Number(env.SMTP_PORT ?? 25), requireTLS: Boolean(env.SMTP_USER),
+  auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+  connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000,
+});
+
 export async function kirimEmail(ke: string, subjek: string, teks: string) {
-  pengirim ??= nodemailer.createTransport({
-    host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT ?? 25),
-    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000,
-  });
+  pengirim ??= nodemailer.createTransport(pilihanSmtp());
   const s = globalThis as { harmoniEmailGagal?: number };
   s.harmoniEmailGagal ??= 0;
   await pengirim.sendMail({

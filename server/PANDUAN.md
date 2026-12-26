@@ -24,7 +24,7 @@ Tanpa jaringan keluar, aplikasi tetap berjalan. Yang berhenti hanya notifikasi H
    ./server/harmoni siapkan ghcr.io/PEMILIK/harmoni VERSI
    ```
 
-3. Buka `.env.server` dan isi baris yang kosong. Sandi yang memuat tanda dolar diapit tanda kutip tunggal, misalnya `SMTP_PASS='rahasia$123'`.
+3. Buka `.env.server` dan isi baris yang kosong. Sandi yang memuat tanda dolar diapit tanda kutip tunggal, misalnya `SMTP_PASS='rahasia$123'`. Bila `SMTP_USER` diisi, server emailnya harus mendukung sambungan terenkripsi (STARTTLS, atau port 465), karena sandi dan kode masuk tidak dikirim terbuka.
 4. **Simpan `KUNCI_RAHASIA` di tempat lain**, misalnya brankas sandi Unit TI. Kunci ini tidak ikut di dalam cadangan. Bila hilang, NPWP dan isi notifikasi tidak bisa dibaca lagi, dan semua authenticator harus dilepas lalu dipasang ulang.
 5. Jalankan, lalu buat admin pertama.
 
